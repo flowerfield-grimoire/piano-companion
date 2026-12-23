@@ -13,6 +13,7 @@ import { audio } from './audio.js';
 import { renderKeyboard, chordToHighlights, keyToHighlights } from './keyboard.js';
 import { store, MASTERY_LEVELS } from './storage.js';
 import { LESSONS } from './lessons.js';
+import { renderDiagram } from './diagrams.js';
 
 // ---- Global UI State ----
 const ui = {
@@ -170,6 +171,12 @@ function renderLessonsTab(container) {
     const secEl = document.createElement('section');
     secEl.className = 'lesson-section';
     secEl.innerHTML = `<h3>${sec.heading}</h3>${sec.body}`;
+
+    if (sec.diagram) {
+      const diagBox = document.createElement('div');
+      renderDiagram(diagBox, sec.diagram);
+      secEl.appendChild(diagBox);
+    }
 
     if (sec.demo) {
       const demoBox = document.createElement('div');

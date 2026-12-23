@@ -694,6 +694,86 @@ code {
   margin: 10px 0;
 }
 
+/* ---- Static Visual Piano Diagrams (v1.2) ---- */
+.visual-diagram {
+  margin: 10px 0 12px;
+  padding: 11px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.diagram-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary);
+  margin-bottom: 8px;
+}
+
+.diagram-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.diagram-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.diagram-sub-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.diagram-caption {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.sym-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 600px) {
+  .sym-grid:not(.sym-grid-2) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.sym-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 8px;
+}
+
+.sym-head {
+  font-size: 12.5px;
+  margin-bottom: 5px;
+  color: var(--text);
+}
+
+.sym-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+  margin-top: 5px;
+  line-height: 1.35;
+}
+
 .prog-card {
   background: var(--surface);
   border: 1px solid var(--border);

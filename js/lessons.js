@@ -23,7 +23,8 @@ export const LESSONS = [
         body: `
           <p>一個八度（Octave）在現代音樂中被平均分成 <strong>12 個相等的最小距離</strong>，每相鄰兩個鍵之間叫做 <strong>1 個半音（Half Step / Semitone）</strong>，而 <strong>2 個半音 ＝ 1 個全音（Whole Step / Whole Tone）</strong>。</p>
           <p>當我們只按白鍵從 C 彈到下一個 C（<code>C-D-E-F-G-A-B-C</code>），天然形成的距離剛好是 <strong>全–全–半–全–全–全–半</strong>（也就是 C 大調音階）。因為 <code>E–F</code> 與 <code>B–C</code> 之間本來就只需要 1 個半音，所以中間不需要黑鍵；其餘相隔全音的白鍵之間，則各放了 1 個黑鍵，形成「2 顆黑鍵組＋3 顆黑鍵組」的視覺座標，方便我們盲彈時定位！</p>
-        `
+        `,
+        diagram: 'keyboard-anatomy'
       },
       {
         heading: '2. 為什麼學現代鋼琴特別推薦在琴鍵上標記度數（1, 2, 3, 4, 5, 6, 7, 9）？',
@@ -34,7 +35,8 @@ export const LESSONS = [
             <li>在數字前面加上 <strong><code>b</code>（降半音）</strong> 或 <strong><code>#</code>（升半音）</strong>，就代表把該基準位置微調 1 個半音（例如 <code>b3</code> ＝ 3 音往左降 1 半音；<code>b7</code> ＝ 7 音往左降 1 半音）。</li>
             <li><strong>超過 7 的數字（如 <code>9</code>）</strong>其實就是高一個八度的 <code>2</code> 音（<code>7 + 2 = 9</code>），用來提醒我們這個音通常疊在高處，營造開闊層次。</li>
           </ul>
-        `
+        `,
+        diagram: 'degree-ruler'
       },
       {
         heading: '3. 互動音程尺規：點選不同音程，直接看見半音距離與聲音',
@@ -67,7 +69,8 @@ export const LESSONS = [
             <li><strong>例子 A｜為什麼 G 大調一定要升 F#？</strong> 從 G 出發若全彈白鍵（<code>G-A-B-C-D-E-F-G</code>），第 6 音 E 到第 7 音 F 只有半音、而第 7 音 F 到主音 G 卻變成全音，聽起來不像結尾！把 F 升高半音成 <strong><code>F#</code></strong> 後，E→F# 變全音、F#→G 變半音，立刻符合公式。</li>
             <li><strong>例子 B｜為什麼 F 大調一定要降 Bb？</strong> 從 F 出發若全彈白鍵（<code>F-G-A-B-C-D-E-F</code>），第 3 音 A 到第 4 音 B 是全音，與公式要求的「3–4 半音」不符；把 B 降半音成 <strong><code>Bb</code></strong> 後，A→Bb 變半音、Bb→C 變全音，公式瞬間成立！</li>
           </ul>
-        `
+        `,
+        diagram: 'wwh-derivation'
       },
       {
         heading: '2. 為什麼實際只有 12 種音高，卻有 15 種調號寫法？（同音異名 Enharmonic）',
@@ -93,7 +96,8 @@ export const LESSONS = [
               <br><span class="muted-sm">視覺座標：<code>Bb</code> 降兩組黑鍵最右邊（Eb, Bb，與 D 左右鏡像）；<code>Ab</code> 用掉除最左 Gb 外全部 4 個黑鍵；<code>Db</code> 同樣 5 個黑鍵全按。</span>
             </li>
           </ul>
-        `
+        `,
+        diagram: 'blackkey-symmetry'
       },
       {
         heading: '4. 為什麼關係大小調（Relative Major / Minor）共用調號，聽感卻完全不同？',
@@ -108,7 +112,8 @@ export const LESSONS = [
             <div class="mini-chip"><strong>E</strong> ↔ <strong>C#m</strong> (4#)</div>
             <div class="mini-chip"><strong>Ab</strong> ↔ <strong>Fm</strong> (4b)</div>
           </div>
-        `
+        `,
+        diagram: 'relative-minor-shift'
       },
       {
         heading: '5. 為什麼小調樂譜常出現一個臨時升記號？（Harmonic Minor 和聲小調原理）',
@@ -116,6 +121,7 @@ export const LESSONS = [
           <p>在自然小調（例如 <code>A Minor</code>）中，第 7 音 <code>G</code> 與主音 <code>A</code> 相隔一個全音（2 半音），缺乏「渴望回到家」的強烈牽引力，導致第 5 級和弦只是柔和的 <code>Em</code>。</p>
           <p>為了讓小調也能擁有強大的終止解決感，作曲家特意將<strong>第 7 音臨時升高半音</strong>（<code>G → G#</code>，稱作<strong>導音 Leading Tone</strong>），讓它距離主音 A 僅差 1 個半音！結果第 5 級和弦立刻從 <code>Em</code> 蛻變成張力十足的 <strong><code>E7 → Am</code></strong>。點擊下方鍵盤親自切換對比：</p>
         `,
+        diagram: 'harmonic-gravity',
         demo: { type: 'harmonic-compare', keyId: 'Am' }
       }
     ]
@@ -144,7 +150,8 @@ export const LESSONS = [
             <li><strong>為什麼 <code>sus4</code>（<code>1 - 4 - 5</code>）與 <code>sus2</code>（<code>1 - 2 - 5</code>）會有懸浮感？</strong> 英文 <em>suspended</em> 是「掛留」的意思。因為 3 音是決定和弦「大調明亮」或「小調柔和」的關鍵，把它暫時換成 4 音（+5 半音）或 2 音（+2 半音）後，和弦失去明確的大小調身分，耳朵自然會期待它解決回到 3 音（如 <code>Csus4 → C</code>）。</li>
             <li><strong>為什麼叫 <code>add9</code>（<code>1 - 3 - 5 - 9</code>）而不是 <code>add2</code>？</strong> 9 音其實就是高一個八度的 2 音（<code>12 + 2 = 14 半音</code>）。在鋼琴上把這個音疊在上方（而非擠在 1 與 3 之間），音響更清透不混濁；而寫上 <code>add</code> 是提醒我們「直接加上 9 音，不需要包含 7 音」。同理，<code>m(add9)</code> 是在小三和弦上直接加入 9 音。</li>
           </ul>
-        `
+        `,
+        diagram: 'lv1-finger-shift'
       },
       {
         heading: '2. Lv.1 互動琴鍵對照（含度數與半音距拆解）',
@@ -180,14 +187,16 @@ export const LESSONS = [
             <li><strong><code>7sus4</code>（<code>1 - 4 - 5 - b7</code>）</strong>：<code>sus4</code> 加上 <code>b7</code>，兼顧懸浮與推力，樂譜上也經常簡寫為 <code>F/G</code>（等同 G9sus4）。</li>
             <li><strong><code>6</code>（<code>1 - 3 - 5 - 6</code>）與 <code>m6</code>（<code>1 - b3 - 5 - 6</code>）</strong>：在 5 音上方再加 <strong>2 個半音</strong>即為大六度（6 音）。其中 <code>m6</code> 內含 <code>b3</code> 與 <code>6</code> 之間的張力，常形成極富情感的半音下行（如 <code>F → Fm6 → C</code> 中的 A → Ab → G）。</li>
           </ul>
-        `
+        `,
+        diagram: 'seventh-backward-shortcut'
       },
       {
         heading: '2. 深入原理：為什麼屬七和弦（例如 G7）特別渴望回到主和弦（C）？',
         body: `
           <p>比較 <code>Gmaj7 (G-B-D-F#)</code> 與 <code>G7 (G-B-D-F)</code>：只差一個音，為什麼 G7 卻像拉滿的弓弦，非要射向 C 和弦不可？</p>
           <p>秘密藏在 <strong>3 音（B）與 b7 音（F）</strong> 之間：B 到 F 恰好相隔 <strong>6 個半音（三全音 Tritone）</strong>，剛好把 12 個半音切成對半，是聽覺上張力最強、最不穩定的音程。而當它走向 C 和弦（C-E-G）時，<strong>B 往上爬 1 個半音到達 C，F 往下落 1 個半音到達 E</strong>——兩個最不穩定的音同時只走最短的半音就雙雙安定下來，這就是西方和聲學中最核心的解決引擎！</p>
-        `
+        `,
+        diagram: 'tritone-resolution'
       },
       {
         heading: '3. Lv.2 互動琴鍵對照（含度數與半音距拆解）',
@@ -224,7 +233,8 @@ export const LESSONS = [
             <li><strong><code>m(maj7)</code>（小大七，<code>1 - b3 - 5 - 7</code>）</strong>：小三和弦配大七度。它的 <code>b3</code> 到 <code>7</code> 構成增五度張力，常出現在「半音下行線條（Line Cliché）」：<code>Am → Am(maj7) → Am7 → Am6</code>（內聲部 <code>A → G# → G → F#</code> 逐格滑落）。</li>
             <li><strong><code>maj9 / m9 / 9</code>（九和弦）</strong>：在七和弦之上再疊 9 音。實戰中不必單手硬撐五個音，常用「左手根音＋右手從 3 音開始疊七和弦」拆分（例如 <code>Cmaj9 = 左手 C + 右手 Em7</code>；<code>Am9 = 左手 A + 右手 Cmaj7</code>）。</li>
           </ul>
-        `
+        `,
+        diagram: 'lv3-shortcuts'
       },
       {
         heading: '2. Lv.3 互動琴鍵對照（含度數與半音距拆解）',
@@ -263,7 +273,8 @@ export const LESSONS = [
             <div class="deg-box deg-dim"><span>vii°</span><small>m7b5 · 屬</small></div>
           </div>
           <p class="muted-sm">例如在 C 大調中，從 C 隔音疊是 C-E-G（4+3 半音＝大三和弦）；從 D 隔音疊是 D-F-A（3+4 半音＝小三和弦）；從 B 隔音疊是 B-D-F（3+3 半音＝減三和弦）。無論移到任何大調，這套排列規律 100% 不變！</p>
-        `
+        `,
+        diagram: 'diatonic-stacking'
       },
       {
         heading: '2. 為什麼和弦會這樣接？認識「三大和聲功能」',
@@ -283,7 +294,8 @@ export const LESSONS = [
             <li><strong>副屬和弦（Secondary Dominant）</strong>：在 C 大調中原本第 3 級是 <code>Em</code>，若樂譜突然寫成帶 <code>G#</code> 的 <strong><code>E7 → Am</code></strong>，就是暫時把 <code>Am</code> 當成主角，借用 Am 的屬七和弦（V7/vi）來強化走向 Am 的推力！同理常見 <code>A7 → Dm</code>、<code>D7 → G</code>。</li>
             <li><strong>平行小調借用（Modal Interchange）</strong>：例如 C 大調借用 C 小調的和弦，最經典的就是 <strong><code>F (IV) → Fm6 (iv6) → C (I)</code></strong>——利用 <code>A → Ab → G</code> 的細緻半音下行，帶來一陣溫柔酸楚後落回主和弦。</li>
           </ul>
-        `
+        `,
+        diagram: 'borrowed-line'
       },
       {
         heading: '4. 經典和弦進行互動試聽',
@@ -314,6 +326,7 @@ export const LESSONS = [
           <p>若把 <code>C → F → G → C</code> 全部都用原位彈奏，整隻手必須大幅跳動，聽起來生硬且容易彈錯。把同一個和弦的最低音搬高一個八度，就叫做<strong>轉位（Inversion）</strong>——和弦本質不變，但手指距離大幅縮短：</p>
           <p>例如從 <code>C 原位 (C-E-G)</code> 轉到 <code>F 第二轉位 (C-F-A)</code> 時，<strong>共通音 C 保持不動</strong>，E 只需往上移半音到 F，G 只需往上移全音到 A！這種讓每個聲部走最短路徑的連接藝術，就稱為 <strong>Voice Leading（聲部導進）</strong>。</p>
         `,
+        diagram: 'voice-leading-cf',
         demo: { type: 'inversion-compare', root: 'C', chordType: 'maj7' }
       },
       {
@@ -325,6 +338,7 @@ export const LESSONS = [
             <li><strong>用意 B｜化繁為簡，一秒彈出複雜延伸和弦</strong>：當斜線後的音「不在該和弦裡面」（例如 <code>F/G</code> 或 <code>C/D</code>），其實是用最簡單的「左手低音＋右手三和弦」組合出高階和弦——以 <code>F/G</code> 為例，相對於低音 G，右手的 F、A、C 剛好是 <code>b7、9、4(11)</code>，合起來就是極具色彩的 <strong><code>G9sus4</code></strong>！</li>
           </ul>
         `,
+        diagram: 'slash-composite-fg',
         demo: { type: 'chord-compare', root: 'C', chords: ['G/B', 'C/E', 'Em/G', 'F/G', 'C/D', 'Dm7/G'] }
       },
       {
@@ -338,7 +352,8 @@ export const LESSONS = [
             <li><strong>Bass（低音根基）</strong>：左手小指穩住和弦根音或 Slash 順滑貝斯線。</li>
           </ul>
           <p class="muted-sm">💡 當你熟悉了前幾課的 <strong>度數（3, 7, 9）與轉位</strong>，日後右手彈旋律時，就能自然看出下方順手可以補進哪些內聲部和弦音！</p>
-        `
+        `,
+        diagram: 'satb-keyboard-map'
       }
     ]
   },
@@ -370,7 +385,8 @@ export const LESSONS = [
             <li><strong>第二步｜先抓最底層的 Bass 線，再套用順階規律</strong>：聽一首歌時先專注在最底層的低音（根音），找出它在該調是第幾級（例如 <code>4-5-3-6</code> 或 <code>1-5-6-4</code>）。一旦確認級數，因為順階和弦性質固定（1,4,5 大；2,3,6 小），你立刻就能推斷出 80% 以上的正確和弦！</li>
             <li><strong>第三步｜鎖定調性黑鍵形狀，大幅縮小右手找旋律的範圍</strong>：先找出整首歌最有「回家感」的主音（Do），確認調性後，旋律絕大多數都落在該調的 7 個音內——直接排除其餘 5 個不在調內的鍵，找旋律的速度立刻快上數倍！</li>
           </ol>
-        `
+        `,
+        diagram: 'play-by-ear-filter'
       },
       {
         heading: '3. 立即體驗：同根音（C4）六種和弦色彩聽覺對比',

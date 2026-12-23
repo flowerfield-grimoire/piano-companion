@@ -1,5 +1,5 @@
 // sw.js — Offline-First PWA Cache for GitHub Pages
-const CACHE_NAME = 'piano-companion-v1.1';
+const CACHE_NAME = 'piano-companion-v1.2';
 const ASSETS = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const ASSETS = [
   './js/audio.js',
   './js/keyboard.js',
   './js/storage.js',
-  './js/lessons.js'
+  './js/lessons.js',
+  './js/diagrams.js'
 ];
 
 self.addEventListener('install', (event) => {
