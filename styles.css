@@ -433,14 +433,57 @@ code {
 .piano-svg {
   display: block;
   width: 100%;
-  min-width: 470px;
   height: auto;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.piano-svg.piano-compact {
-  min-width: 420px;
+.pkey-deg-bg {
+  fill: rgba(255, 255, 255, 0.92);
+  stroke: currentColor;
+  stroke-width: 0.9;
+  pointer-events: none;
+}
+
+.pkey-deg-label {
+  fill: #1c1917;
+  font-size: 9px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.pkey-deg-xs {
+  font-size: 7.4px;
+}
+
+.pkey-black-deg {
+  fill: #ffffff;
+  font-size: 8.8px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.role-root .pkey-deg-bg       { stroke: #1d4ed8; }
+.role-root .pkey-deg-label    { fill: #1d4ed8; }
+.role-base .pkey-deg-bg       { stroke: #2563eb; }
+.role-base .pkey-deg-label    { fill: #2563eb; }
+.role-ext .pkey-deg-bg        { stroke: #ea580c; }
+.role-ext .pkey-deg-label     { fill: #c2410c; }
+.role-bass .pkey-deg-bg       { stroke: #7c3aed; }
+.role-bass .pkey-deg-label    { fill: #6d28d9; }
+.role-scaleWhite .pkey-deg-bg { stroke: #0284c7; }
+.role-scaleWhite .pkey-deg-label { fill: #0369a1; }
+.role-harmonic7 .pkey-deg-bg  { stroke: #e11d48; }
+.role-harmonic7 .pkey-deg-label { fill: #be123c; }
+
+.semitone-bar {
+  font-size: 12.5px;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  padding: 5px 10px;
+  margin: 4px 0 6px;
 }
 
 .pkey-white .pkey-rect {

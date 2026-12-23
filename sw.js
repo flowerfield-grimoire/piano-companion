@@ -1,5 +1,5 @@
 // sw.js — Offline-First PWA Cache for GitHub Pages
-const CACHE_NAME = 'piano-companion-v1';
+const CACHE_NAME = 'piano-companion-v1.1';
 const ASSETS = [
   './',
   './index.html',
@@ -33,7 +33,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // Network-first for HTML/JS/CSS so future GitHub Pages updates appear immediately,
-// falling back to offline cache smoothly when on MTR or street piano!
+// falling back to offline cache smoothly whenever offline!
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);

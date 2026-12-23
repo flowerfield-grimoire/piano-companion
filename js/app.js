@@ -1,10 +1,11 @@
 // ============================================================
-// app.js — Main 5-Tab Interactive Controller
+// app.js — Main 5-Tab Interactive Controller (v1.1)
 // Tabs: 📘 教室 | ⚡ 複習 | 🎹 字典 | 📌 待試彈 | 🎵 曲目
 // ============================================================
 
 import {
-  MAJOR_KEYS, MINOR_KEYS, ALL_KEYS, CHORD_TYPES, POP_PROGRESSIONS, ROOT_OPTIONS,
+  INTERVALS, MAJOR_KEYS, MINOR_KEYS, ALL_KEYS, CHORD_TYPES,
+  POP_PROGRESSIONS, THEORY_CONCEPT_QUIZ, ROOT_OPTIONS,
   NOTE_TO_PC, BLACK_PCS, getKeyById, getDiatonicChords, getChordType,
   buildChord, parseChordSymbol, displayNote, pcToName, preferFlatsForRoot
 } from './theory.js';
@@ -24,13 +25,14 @@ const ui = {
   dictChordType: 'maj7',
   dictBass: '',
   dictInversion: 0,
+  dictShowDegrees: true,
   dictKeyMode: 'major', // 'major' | 'minor'
   dictKeyId: 'Eb',
   dictHarmonic: false,
   dictDiatonic7: true,
   // Review state
   reviewTrack: 'core', // 'core' | 'song'
-  reviewTopic: 'all',  // 'all' | 'majorKeys' | 'minorKeys' | 'lv1' | 'lv2' | 'lv3' | 'diatonic' | 'lookup'
+  reviewTopic: 'all',  // 'all' | 'intervals' | 'majorKeys' | 'minorKeys' | 'lv1' | 'lv2' | 'lv3' | 'diatonic' | 'theory' | 'lookup'
   reviewMode: 'choice', // 'choice' | 'piano' | 'ear'
   earSubMode: 'chord', // 'chord' | 'progression'
   earTier: 'lv12',     // 'lv1' | 'lv12' | 'all'
@@ -133,7 +135,7 @@ function renderCurrentTab() {
 }
 
 // ============================================================
-// TAB 1: 📘 教室 (Visual Bilingual Lessons + Live Keyboards)
+// TAB 1: 📘 教室 (8 In-Depth Written-Chinese Lessons + C4 Keyboards)
 // ============================================================
 function renderLessonsTab(container) {
   // Horizontal Lesson Selector Strip
@@ -178,7 +180,7 @@ function renderLessonsTab(container) {
     card.appendChild(secEl);
   });
 
-  // Footer 3 Action Buttons (NO FAQ cards per user preference)
+  // Footer 3 Action Buttons
   const footer = document.createElement('div');
   footer.className = 'lesson-footer-actions';
 
@@ -194,7 +196,7 @@ function renderLessonsTab(container) {
       chord: lesson.tryOnPiano.chord || '',
       keyId: lesson.tryOnPiano.keyId || ''
     });
-    showToast(added ? '已加入「📌 待試彈」暫存清單！' : '呢項已經喺待試彈清單入面啦');
+    showToast(added ? '已加入「📌 待試彈」暫存清單！' : '此項目已在待試彈清單中');
   };
 
   const quizBtn = document.createElement('button');
@@ -203,14 +205,26 @@ function renderLessonsTab(container) {
   quizBtn.textContent = '⚡ 明白了，去做這課測驗';
   quizBtn.onclick = () => {
     ui.reviewTrack = 'core';
-    if (lesson.quizTopic === 'keys') {
+    if (lesson.quizTopic === 'intervals') {
+      ui.reviewTopic = 'intervals';
+      ui.reviewMode = 'piano';
+    } else if (lesson.quizTopic === 'keys') {
       ui.reviewTopic = 'majorKeys';
       ui.reviewMode = 'piano';
-    } else if (lesson.quizTopic === 'chords') {
+    } else if (lesson.quizTopic === 'lv1') {
+      ui.reviewTopic = 'lv1';
+      ui.reviewMode = 'piano';
+    } else if (lesson.quizTopic === 'lv2') {
       ui.reviewTopic = 'lv2';
+      ui.reviewMode = 'piano';
+    } else if (lesson.quizTopic === 'lv3') {
+      ui.reviewTopic = 'lv3';
       ui.reviewMode = 'piano';
     } else if (lesson.quizTopic === 'diatonic') {
       ui.reviewTopic = 'diatonic';
+      ui.reviewMode = 'choice';
+    } else if (lesson.quizTopic === 'theory') {
+      ui.reviewTopic = 'theory';
       ui.reviewMode = 'choice';
     } else if (lesson.quizTopic === 'ear') {
       ui.reviewTopic = 'all';
@@ -226,7 +240,7 @@ function renderLessonsTab(container) {
   aiBtn.textContent = '❓ 帶這課內容去問 AI';
   aiBtn.onclick = async () => {
     await copyText(lesson.aiPrompt);
-    showToast('已複製提問詞！直接貼去 Gemini / ChatGPT 即可發問');
+    showToast('已複製提問詞！直接貼到 Gemini / ChatGPT 即可發問');
   };
 
   footer.append(tryBtn, quizBtn, aiBtn);
@@ -236,7 +250,84 @@ function renderLessonsTab(container) {
 
 // Live Interactive Demos embedded inside Lessons
 function renderLessonDemo(box, demo) {
-  if (demo.type === 'key-picker') {
+  if (demo.type === 'interval-explorer') {
+    let rootStr = demo.root || 'C';
+    let selIdx = 3; // Default: Major 3rd (+4 semitones)
+    const sampleRoots = ['C', 'D', 'Eb', 'F', 'G', 'A'];
+
+    const draw = () => {
+      const iv = INTERVALS[selIdx];
+      const rootPc = NOTE_TO_PC[rootStr];
+      const rootMidi = 60 + rootPc; // C4..A4
+      const targetMidi = rootMidi + iv.semis;
+      const useFlats = preferFlatsForRoot(rootStr) || iv.degree.startsWith('b');
+      const targetName = pcToName(targetMidi % 12, useFlats);
+
+      const hl = [
+        { midi: rootMidi, pc: rootPc, role: 'root', label: rootStr, degree: '1' },
+        { midi: targetMidi, pc: targetMidi % 12, role: 'ext', label: targetName, degree: iv.degree }
+      ];
+
+      box.innerHTML = `
+        <div class="btn-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="btn-row" style="align-items:center;gap:5px;">
+            <span class="muted-sm" style="font-weight:700;">起點根音：</span>
+            ${sampleRoots.map(r => `<button type="button" class="btn btn-xs ${r === rootStr ? 'btn-primary' : 'btn-outline'}" data-iroot="${r}">${r}</button>`).join('')}
+          </div>
+          <div class="btn-row" style="gap:5px;">
+            <button type="button" class="btn btn-xs btn-primary-soft" data-play="mel">🎵 先後播放</button>
+            <button type="button" class="btn btn-xs btn-outline" data-play="harm">🔊 同時按響</button>
+          </div>
+        </div>
+        <div class="chip-wrap" data-ichips="1" style="margin-bottom:10px;"></div>
+        <div style="font-size:14px;margin-bottom:4px;">
+          <strong>${iv.name}</strong>
+          <span class="badge-orange" style="margin-left:6px;">度數 ${iv.degree}</span>
+          <span class="badge-blue" style="margin-left:4px;">距離 ＋${iv.semis} 個半音</span>
+        </div>
+        <p class="muted-sm" style="margin:0 0 6px;">從 <strong>${rootStr}4 (1)</strong> 往右數 <strong>${iv.semis} 個半音</strong> → <strong>${targetName} (${iv.degree})</strong>。${iv.tip}</p>
+        <div class="piano-wrap" data-kb="1"></div>
+        <div class="color-legend">
+          <span class="legend-item"><span class="dot dot-blue"></span>起點根音（度數 1）</span>
+          <span class="legend-item"><span class="dot dot-orange"></span>目標音程（度數 ${iv.degree}，＋${iv.semis} 半音）</span>
+        </div>
+      `;
+
+      $$('[data-iroot]', box).forEach(b => {
+        b.onclick = () => {
+          rootStr = b.dataset.iroot;
+          draw();
+        };
+      });
+
+      const chips = $('[data-ichips="1"]', box);
+      INTERVALS.forEach((item, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `chip-chord ${idx === selIdx ? 'active' : ''}`;
+        b.textContent = `${item.degree} (+${item.semis})`;
+        b.onclick = () => {
+          selIdx = idx;
+          draw();
+          const rMidi = 60 + NOTE_TO_PC[rootStr];
+          audio.playScale([rMidi, rMidi + item.semis], 320);
+        };
+        chips.appendChild(b);
+      });
+
+      $('[data-play="mel"]', box).onclick = () => audio.playScale([rootMidi, targetMidi], 340);
+      $('[data-play="harm"]', box).onclick = () => audio.playChord([rootMidi, targetMidi], { arp: false });
+
+      renderKeyboard($('[data-kb="1"]', box), {
+        startMidi: 60, endMidi: 83,
+        highlights: hl,
+        compact: true,
+        useFlats,
+        showDegrees: true
+      });
+    };
+    draw();
+  } else if (demo.type === 'key-picker') {
     let mode = 'major';
     let keyId = demo.defaultKey || 'Eb';
 
@@ -263,8 +354,8 @@ function renderLessonDemo(box, demo) {
         <p class="muted-sm" style="margin:0 0 6px;">${kObj.visualTip}</p>
         <div class="piano-wrap" data-kb="1"></div>
         <div class="color-legend">
-          <span class="legend-item"><span class="dot dot-blue"></span>主音 Root</span>
-          <span class="legend-item"><span class="dot dot-teal"></span>白鍵音</span>
+          <span class="legend-item"><span class="dot dot-blue"></span>主音 1 (Root)</span>
+          <span class="legend-item"><span class="dot dot-teal"></span>白鍵音階（上方為音級 1–7）</span>
           <span class="legend-item"><span class="dot dot-orange"></span>黑鍵（Sharp/Flat 形狀）</span>
         </div>
       `;
@@ -288,8 +379,9 @@ function renderLessonDemo(box, demo) {
       };
 
       renderKeyboard($('[data-kb="1"]', box), {
-        startMidi: 48, endMidi: 76, highlights: hl, compact: true,
-        useFlats: kObj.sigType === 'flat'
+        startMidi: 60, endMidi: 83, highlights: hl, compact: true,
+        useFlats: kObj.sigType === 'flat',
+        showDegrees: true
       });
     };
     draw();
@@ -311,8 +403,8 @@ function renderLessonDemo(box, demo) {
         </div>
         <div class="muted-sm" style="margin-bottom:6px;">
           ${useHarmonic
-            ? `臨時升高第 7 音做 <span class="badge-rose">${displayNote(kObj.harmonic7.note)}</span>，構成充滿戲劇張力嘅 <strong>${kObj.harmonic7.dom7} → ${kObj.short}</strong>！`
-            : `與 ${getKeyById(kObj.relMajor).name} 共用調號，第 7 音無臨時升高（味道較柔和自然）。`}
+            ? `臨時將第 7 音升高半音成為 <span class="badge-rose">${displayNote(kObj.harmonic7.note)} (#7)</span>，形成具強烈回歸張力的 <strong>${kObj.harmonic7.dom7} → ${kObj.short}</strong>。`
+            : `與 ${getKeyById(kObj.relMajor).name} 共用調號，第 7 音不臨時升高，聽感較為柔和自然。`}
         </div>
         <div class="piano-wrap" data-kb="1"></div>
       `;
@@ -339,45 +431,80 @@ function renderLessonDemo(box, demo) {
       };
 
       renderKeyboard($('[data-kb="1"]', box), {
-        startMidi: 48, endMidi: 76, highlights: hl, compact: true,
-        useFlats: kObj.sigType === 'flat'
+        startMidi: 60, endMidi: 83, highlights: hl, compact: true,
+        useFlats: kObj.sigType === 'flat',
+        showDegrees: true
       });
     };
     draw();
   } else if (demo.type === 'chord-compare') {
-    let selected = demo.chords[0];
+    let activeRoot = demo.root || 'C';
+    // Build dynamic chord list when allowRootPick is true
+    const getChordList = () => {
+      if (!demo.allowRootPick) return demo.chords;
+      return demo.chords.map(sym => {
+        const p = parseChordSymbol(sym);
+        return p ? `${activeRoot}${p.type.symbol}${p.bass ? '/' + p.bass : ''}` : sym;
+      });
+    };
+    let selectedIdx = 0;
+    const sampleRoots = ['C', 'D', 'Eb', 'F', 'G', 'A', 'Bb'];
 
     const draw = () => {
+      const list = getChordList();
+      const selected = list[selectedIdx] || list[0];
       const cObj = parseChordSymbol(selected);
       box.innerHTML = `
+        ${demo.allowRootPick ? `
+          <div class="btn-row" style="align-items:center;gap:5px;margin-bottom:8px;">
+            <span class="muted-sm" style="font-weight:700;">切換根音對照：</span>
+            ${sampleRoots.map(r => `<button type="button" class="btn btn-xs ${r === activeRoot ? 'btn-primary' : 'btn-outline'}" data-croot="${r}">${r}</button>`).join('')}
+          </div>
+        ` : ''}
         <div class="chip-wrap" data-cchips="1" style="margin-bottom:10px;"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
           <div>
-            <strong style="font-size:17px;">${cObj.symbol}</strong>
-            <span class="muted-sm" style="margin-left:6px;">公式：<code>${cObj.type.formula}</code></span>
+            <strong style="font-size:18px;">${cObj.symbol}</strong>
+            <span class="muted-sm" style="margin-left:6px;">度數公式：<code>${cObj.type.formula}</code></span>
           </div>
           <div class="btn-row">
             <button class="btn btn-xs btn-primary-soft" data-p="block">🔊 柱式</button>
             <button class="btn btn-xs btn-outline" data-p="arp">🎵 分解</button>
           </div>
         </div>
-        <p class="muted-sm" style="margin:0 0 6px;">${cObj.bass ? `左手低音 <strong>${cObj.bass}</strong> ＋ 右手 <strong>${cObj.root}${cObj.type.symbol || ' Major'}</strong>` : cObj.type.shortDesc}</p>
+        <div style="font-size:13px;margin-bottom:5px;">
+          ${cObj.notes.map(n => {
+            const cls = n.role === 'bass' ? 'badge-purple' : (n.role === 'ext' ? 'badge-orange' : 'badge-blue');
+            return `<span class="${cls}" style="margin-right:4px;">${n.name} (${n.degree})</span>`;
+          }).join('')}
+        </div>
+        <div class="semitone-bar">📏 半音距離：${cObj.bass ? `左手低音 <strong>${cObj.bass}</strong> ＋ 右手 ${cObj.type.semitoneSteps}` : cObj.type.semitoneSteps}</div>
+        <p class="muted-sm" style="margin:4px 0 6px;">${cObj.bass ? `左手低音 <strong>${cObj.bass}</strong> ＋ 右手 <strong>${cObj.root}${cObj.type.symbol || ' Major'}</strong>` : cObj.type.shortDesc}</p>
         <div class="piano-wrap" data-kb="1"></div>
         <div class="color-legend">
-          <span class="legend-item"><span class="dot dot-blue"></span>1-3-5 基礎三和弦</span>
+          <span class="legend-item"><span class="dot dot-blue"></span>基礎三和弦（1-3-5）</span>
           <span class="legend-item"><span class="dot dot-orange"></span>延伸／變化音</span>
           ${cObj.bass ? '<span class="legend-item"><span class="dot dot-purple"></span>Slash 左手低音</span>' : ''}
         </div>
       `;
 
+      $$('[data-croot]', box).forEach(b => {
+        b.onclick = () => {
+          activeRoot = b.dataset.croot;
+          draw();
+          const c = parseChordSymbol(getChordList()[selectedIdx]);
+          if (c) audio.playChord(c.notes.map(n => n.midi), { arp: false });
+        };
+      });
+
       const chips = $('[data-cchips="1"]', box);
-      demo.chords.forEach(sym => {
+      list.forEach((sym, idx) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `chip-chord ${sym === selected ? 'active' : ''}`;
+        b.className = `chip-chord ${idx === selectedIdx ? 'active' : ''}`;
         b.textContent = sym;
         b.onclick = () => {
-          selected = sym;
+          selectedIdx = idx;
           draw();
           const c = parseChordSymbol(sym);
           if (c) audio.playChord(c.notes.map(n => n.midi), { arp: false });
@@ -389,10 +516,52 @@ function renderLessonDemo(box, demo) {
       $('[data-p="arp"]', box).onclick = () => audio.playChord(cObj.notes.map(n => n.midi), { arp: true });
 
       renderKeyboard($('[data-kb="1"]', box), {
-        startMidi: 48, endMidi: 76,
+        startMidi: 60, endMidi: 83,
         highlights: chordToHighlights(cObj),
         compact: true,
-        useFlats: preferFlatsForRoot(cObj.root)
+        useFlats: preferFlatsForRoot(cObj.root),
+        showDegrees: true
+      });
+    };
+    draw();
+  } else if (demo.type === 'inversion-compare') {
+    let inv = 0;
+    const invNames = ['原位 Root', '第一轉位 1st', '第二轉位 2nd', '第三轉位 3rd'];
+
+    const draw = () => {
+      const cObj = buildChord(demo.root || 'C', demo.chordType || 'maj7', { inversion: inv });
+      const maxInv = Math.min(3, cObj.type.intervals.length - 1);
+      box.innerHTML = `
+        <div class="btn-row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="btn-row" style="gap:5px;">
+            ${invNames.slice(0, maxInv + 1).map((lbl, idx) => `<button type="button" class="btn btn-xs ${idx === inv ? 'btn-primary' : 'btn-outline'}" data-inv="${idx}">${lbl}</button>`).join('')}
+          </div>
+          <button type="button" class="btn btn-xs btn-primary-soft" data-play="1">🔊 試聽轉位</button>
+        </div>
+        <div style="font-size:13px;margin-bottom:6px;">
+          <strong>${cObj.symbol}（${invNames[inv]}）</strong>：由低至高為
+          ${cObj.notes.map(n => `<span class="${n.role === 'ext' ? 'badge-orange' : 'badge-blue'}" style="margin-left:3px;">${n.name} (${n.degree})</span>`).join('')}
+        </div>
+        <div class="piano-wrap" data-kb="1"></div>
+        <p class="muted-sm" style="margin:6px 0 0;">觀察琴鍵上的度數數字：不論哪一種轉位，組成音的度數始終是 <code>${cObj.type.formula}</code>，只是把最底部的音向上搬高一個八度！</p>
+      `;
+
+      $$('[data-inv]', box).forEach(b => {
+        b.onclick = () => {
+          inv = Number(b.dataset.inv);
+          draw();
+          const next = buildChord(demo.root || 'C', demo.chordType || 'maj7', { inversion: inv });
+          audio.playChord(next.notes.map(n => n.midi), { arp: false });
+        };
+      });
+      $('[data-play="1"]', box).onclick = () => audio.playChord(cObj.notes.map(n => n.midi), { arp: false });
+
+      renderKeyboard($('[data-kb="1"]', box), {
+        startMidi: 60, endMidi: 83,
+        highlights: chordToHighlights(cObj),
+        compact: true,
+        useFlats: preferFlatsForRoot(cObj.root),
+        showDegrees: true
       });
     };
     draw();
@@ -434,7 +603,7 @@ function renderLessonDemo(box, demo) {
 }
 
 // ============================================================
-// TAB 2: ⚡ 複習 (3–5 Min Commute Dual-Track Quiz + Anti-Forgetting)
+// TAB 2: ⚡ 複習 (3–5 Min Dual-Track Quiz + Anti-Forgetting)
 // ============================================================
 function renderReviewTab(container) {
   // 1. Track Switch: Core vs Current Song Focus
@@ -453,11 +622,11 @@ function renderReviewTab(container) {
   });
   container.appendChild(seg);
 
-  // 2. Quiz Mode Selector (3 Modes free to pick anytime)
+  // 2. Quiz Mode Selector
   const modeRow = document.createElement('div');
   modeRow.className = 'pill-strip';
   const modes = [
-    { id: 'choice', label: '📋 選擇 / 翻牌（通勤靜音）' },
+    { id: 'choice', label: '📋 選擇 / 翻牌（靜音適用）' },
     { id: 'piano',  label: '🎹 按琴鍵（圖像記位）' },
     { id: 'ear',    label: '🎧 聽力辨認（Play by Ear）' }
   ];
@@ -484,19 +653,19 @@ function renderReviewTab(container) {
       <div class="btn-row" style="justify-content:space-between;align-items:center;">
         <div class="btn-row">
           <button class="btn btn-xs ${ui.earSubMode === 'chord' ? 'btn-primary' : 'btn-outline'}" data-es="chord">和弦色彩</button>
-          <button class="btn btn-xs ${ui.earSubMode === 'progression' ? 'btn-primary' : 'btn-outline'}" data-es="progression">流行級數進行</button>
+          <button class="btn btn-xs ${ui.earSubMode === 'progression' ? 'btn-primary' : 'btn-outline'}" data-es="progression">經典級數進行</button>
         </div>
         ${ui.earSubMode === 'chord' ? `
           <select class="select" data-etier="1" style="width:auto;padding:5px 9px;font-size:12.5px;">
             <option value="lv1" ${ui.earTier === 'lv1' ? 'selected' : ''}>Lv.1 基礎色彩</option>
-            <option value="lv12" ${ui.earTier === 'lv12' ? 'selected' : ''}>Lv.1 + Lv.2 流行高頻</option>
+            <option value="lv12" ${ui.earTier === 'lv12' ? 'selected' : ''}>Lv.1 + Lv.2 七／六和弦</option>
             <option value="all" ${ui.earTier === 'all' ? 'selected' : ''}>全部 Lv.1–3</option>
           </select>
         ` : ''}
       </div>
       ${store.state.prefs.muted ? `
         <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--warn);">
-          <span>🔇 目前處於「搭車靜音模式」，聽力練習需要開聲（建議戴耳機或連 C1 Air 藍牙）。</span>
+          <span>🔇 目前處於「靜音模式」，聽力練習需要開啟聲音（建議配戴耳機或連接音響）。</span>
           <button class="btn btn-xs btn-primary" data-unmute="1">開啟聲音</button>
         </div>
       ` : ''}
@@ -523,12 +692,14 @@ function renderReviewTab(container) {
 
     const topics = [
       { id: 'all', label: '全部到期' },
+      { id: 'intervals', label: '音程與半音' },
       { id: 'majorKeys', label: '12 大調 Key' },
       { id: 'minorKeys', label: '12 小調 Key' },
       { id: 'lv1', label: 'Lv.1 和弦' },
       { id: 'lv2', label: 'Lv.2 和弦' },
       { id: 'lv3', label: 'Lv.3 和弦' },
       { id: 'diatonic', label: '順階級數' },
+      { id: 'theory', label: '原理與功能' },
       { id: 'lookup', label: `字典弱點 (${store.state.capturedReviewItems.length})` }
     ];
     topics.forEach(t => {
@@ -550,7 +721,6 @@ function renderReviewTab(container) {
     topicBar.append(strip, ovBtn);
     container.appendChild(topicBar);
   } else {
-    // Current Song Focus banner
     const focusSongs = store.state.songs.filter(s => s.isCurrentFocus);
     const info = document.createElement('div');
     info.className = 'card-subtle';
@@ -558,8 +728,8 @@ function renderReviewTab(container) {
     if (focusSongs.length === 0) {
       info.innerHTML = `
         <div style="text-align:center;padding:8px 4px;">
-          <p style="margin:0 0 8px;font-weight:700;">未有設定「★ 本月重點曲目」</p>
-          <p class="muted-sm" style="margin:0 0 10px;">去「🎵 曲目」幫你依家跟老師練緊嘅歌點亮 <strong>★ 本月重點</strong>，呢度就會自動按佢嘅 Key 同重點和弦出題！</p>
+          <p style="margin:0 0 8px;font-weight:700;">尚未設定「★ 本月重點曲目」</p>
+          <p class="muted-sm" style="margin:0 0 10px;">請前往「🎵 曲目」為目前練習中的歌曲點亮 <strong>★ 本月重點</strong>，系統即會自動依據該曲目的調性與重點和弦出題。</p>
           <button class="btn btn-sm btn-primary" data-gosongs="1">前往「🎵 曲目」設定</button>
         </div>
       `;
@@ -596,8 +766,8 @@ function renderReviewTab(container) {
     empty.className = 'card empty-state';
     empty.innerHTML = `
       <div class="empty-icon">✨</div>
-      <p style="font-weight:700;margin:0 0 6px;">這個分類暫時未有題目</p>
-      <p class="muted-sm" style="margin:0 0 12px;">去「🎹 字典」查和弦時點「加入複習」，或者切換去「全部到期」繼續練習！</p>
+      <p style="font-weight:700;margin:0 0 6px;">這個分類暫時沒有題目</p>
+      <p class="muted-sm" style="margin:0 0 12px;">在「🎹 字典」查詢和弦時點選「加入複習重點」，或切換回「全部到期」繼續練習。</p>
       <button class="btn btn-sm btn-primary" data-reset="1">切換回「全部到期」</button>
     `;
     $('[data-reset="1"]', empty).onclick = () => { ui.reviewTopic = 'all'; ui.currentQ = null; renderCurrentTab(); };
@@ -660,7 +830,6 @@ function renderChoiceQuizBody(qBody, q) {
       ui.qAnswered = true;
       ui.qSelectedOption = opt.value;
       ui.qResultCorrect = opt.value === q.correctValue;
-      // Default soft record so even if user jumps straight to Next, review is logged (never marks mastered automatically!)
       if (!store.getMastery(q.itemId)) {
         store.setMastery(q.itemId, ui.qResultCorrect ? 'learning' : 'unsteady', { label: q.itemLabel, category: q.category });
       }
@@ -679,11 +848,14 @@ function renderPianoQuizBody(qBody, q) {
 
   let highlights = [];
   if (!ui.qAnswered) {
+    // Optional anchor highlight (e.g., Interval question shows exact C4..A4 root as reference)
+    if (q.anchorHighlight && !ui.qPianoSelectedPcs.has(q.anchorHighlight.midi % 12)) {
+      highlights.push({ midi: q.anchorHighlight.midi, role: 'root', label: q.anchorHighlight.label, degree: '1' });
+    }
     ui.qPianoSelectedPcs.forEach(pc => {
       highlights.push({ pc, role: 'selected', label: pcToName(pc, q.useFlats) });
     });
   } else {
-    // Compare tapped vs target pitch classes
     const targetSet = new Set(q.targetPcs);
     ui.qPianoSelectedPcs.forEach(pc => {
       highlights.push({
@@ -700,13 +872,14 @@ function renderPianoQuizBody(qBody, q) {
   }
 
   renderKeyboard(wrap, {
-    startMidi: 48,
-    endMidi: 71, // clean 2 octaves C3..B4 for thumb tapping
+    startMidi: 60,
+    endMidi: 83, // Clean 2 octaves starting at C4!
     highlights,
     matchByPc: true,
     useFlats: q.useFlats,
     interactive: !ui.qAnswered,
     playOnClick: true,
+    showDegrees: Boolean(q.anchorHighlight && !ui.qAnswered),
     onKeyClick: (midi, pc) => {
       if (ui.qAnswered) return;
       if (ui.qPianoSelectedPcs.has(pc)) ui.qPianoSelectedPcs.delete(pc);
@@ -720,9 +893,9 @@ function renderPianoQuizBody(qBody, q) {
     const ctrl = document.createElement('div');
     ctrl.style.marginTop = '10px';
     ctrl.innerHTML = `
-      <div class="muted-sm" style="margin-bottom:8px;">已點選（${pickedNames.length} 個）：${pickedNames.length ? `<code>${pickedNames.join(' · ')}</code>` : '請點按上面琴鍵'}</div>
+      <div class="muted-sm" style="margin-bottom:8px;">已點選（${pickedNames.length} 個）：${pickedNames.length ? `<code>${pickedNames.join(' · ')}</code>` : '請點按上方琴鍵'}</div>
       <div class="btn-row" style="justify-content:center;">
-        <button class="btn btn-sm btn-outline" data-clear="1">清除重按</button>
+        <button class="btn btn-sm btn-outline" data-clear="1">清除重選</button>
         <button class="btn btn-sm btn-primary" data-submit="1" ${pickedNames.length === 0 ? 'disabled' : ''}>提交答案</button>
       </div>
     `;
@@ -757,7 +930,7 @@ function renderEarQuizBody(qBody, q) {
   `;
   $('[data-earplay="1"]', playBox).onclick = () => {
     if (store.state.prefs.muted) {
-      showToast('目前靜音中，請先按右上角開啟聲音 🔊');
+      showToast('目前為靜音模式，請先點按右上角開啟聲音 🔊');
       return;
     }
     q.playPrompt();
@@ -765,7 +938,7 @@ function renderEarQuizBody(qBody, q) {
   const arpBtn = $('[data-eararp="1"]', playBox);
   if (arpBtn) arpBtn.onclick = () => {
     if (store.state.prefs.muted) {
-      showToast('目前靜音中，請先按右上角開啟聲音 🔊');
+      showToast('目前為靜音模式，請先點按右上角開啟聲音 🔊');
       return;
     }
     q.playArp();
@@ -780,11 +953,11 @@ function renderQuizFeedback(qFb, q) {
   qFb.innerHTML = `
     <div class="quiz-feedback">
       <div style="font-weight:800;font-size:15px;margin-bottom:4px;color:${ui.qResultCorrect ? 'var(--success)' : 'var(--danger)'};">
-        ${ui.qResultCorrect ? '✅ 答對了！' : '💡 差少少，睇清楚規律再記一次：'}
+        ${ui.qResultCorrect ? '✅ 答對了！' : '💡 差一點，看看規律再記一次：'}
       </div>
       <div style="font-size:13.5px;margin-bottom:8px;">${q.explanation}</div>
       ${q.revealHighlights ? `<div class="piano-wrap" data-revkb="1"></div>` : ''}
-      <div style="font-size:12px;font-weight:700;color:var(--text-2);margin-top:8px;">你覺得呢個知識點記得幾穩？（決定下次複習頻率）</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-2);margin-top:8px;">你覺得這個知識點掌握得如何？（將決定下次複習頻率）</div>
       <div class="mastery-bar">
         ${Object.values(MASTERY_LEVELS).map(m => `
           <button type="button" class="mastery-btn ${curLevel === m.id ? 'active-' + m.id : ''}" data-rate="${m.id}">
@@ -802,10 +975,11 @@ function renderQuizFeedback(qFb, q) {
 
   if (q.revealHighlights) {
     renderKeyboard($('[data-revkb="1"]', qFb), {
-      startMidi: 48, endMidi: 76,
+      startMidi: 60, endMidi: 83,
       highlights: q.revealHighlights,
       compact: true,
-      useFlats: q.useFlats
+      useFlats: q.useFlats,
+      showDegrees: true
     });
   }
 
@@ -820,13 +994,13 @@ function renderQuizFeedback(qFb, q) {
 
   $('[data-addtry="1"]', qFb).onclick = () => {
     const added = store.addToTryQueue({
-      title: q.tryTitle || `在 Korg C1 Air 試彈：${q.itemLabel}`,
+      title: q.tryTitle || `在鋼琴上試彈：${q.itemLabel}`,
       hint: q.tryHint || stripHtml(q.explanation),
       source: '來自複習',
       chord: q.tryChord || '',
       keyId: q.tryKeyId || ''
     });
-    showToast(added ? '已加入「📌 待試彈」暫存清單！' : '已經喺待試彈清單入面啦');
+    showToast(added ? '已加入「📌 待試彈」暫存清單！' : '此項目已在待試彈清單中');
   };
 
   $('[data-next="1"]', qFb).onclick = () => {
@@ -849,14 +1023,13 @@ function generateQuizQuestion() {
   }
   if (!pool.length) return null;
 
-  // Prioritize due & unsteady items
   const scored = pool.map(item => {
     const m = store.getMastery(item.itemId);
     let weight = 3;
-    if (!m) weight = 4; // brand new
+    if (!m) weight = 4;
     else if (m.level === 'unsteady') weight = 7;
     else if (store.isDue(item.itemId)) weight = 5;
-    else if (m.level === 'mastered') weight = 1; // low frequency保鮮
+    else if (m.level === 'mastered') weight = 1;
     else weight = 2;
     return { item, weight };
   });
@@ -867,6 +1040,16 @@ function generateQuizQuestion() {
 
 function buildCorePool(topic) {
   const items = [];
+  const addIntervals = () => {
+    const roots = ['C', 'D', 'Eb', 'F', 'G', 'A'];
+    INTERVALS.forEach(iv => {
+      const root = roots[Math.floor(Math.random() * roots.length)];
+      items.push({
+        kind: 'interval', interval: iv, root,
+        itemId: `iv:${iv.degree}`, itemLabel: `音程 ${iv.name}`, category: 'intervals'
+      });
+    });
+  };
   const addMajorKeys = () => MAJOR_KEYS.forEach(k => items.push({ kind: 'key', keyObj: k, itemId: `key:${k.id}`, itemLabel: k.name, category: 'majorKeys' }));
   const addMinorKeys = () => MINOR_KEYS.forEach(k => items.push({ kind: 'key', keyObj: k, itemId: `key:${k.id}`, itemLabel: k.name, category: 'minorKeys' }));
   const addChordTier = (tier) => {
@@ -882,6 +1065,14 @@ function buildCorePool(topic) {
   const addDiatonic = () => {
     const keys = MAJOR_KEYS.filter(k => k.sigCount <= 5);
     keys.forEach(k => items.push({ kind: 'diatonic', keyObj: k, itemId: `dia:${k.id}`, itemLabel: `${k.name} 順階和弦`, category: 'diatonic' }));
+  };
+  const addTheory = () => {
+    THEORY_CONCEPT_QUIZ.forEach(c => {
+      items.push({
+        kind: 'concept', concept: c,
+        itemId: c.id, itemLabel: c.prompt.slice(0, 18), category: 'theory'
+      });
+    });
   };
   const addLookups = () => {
     store.state.capturedReviewItems.forEach(cap => {
@@ -900,20 +1091,24 @@ function buildCorePool(topic) {
     });
   };
 
-  if (topic === 'majorKeys') addMajorKeys();
+  if (topic === 'intervals') addIntervals();
+  else if (topic === 'majorKeys') addMajorKeys();
   else if (topic === 'minorKeys') addMinorKeys();
   else if (topic === 'lv1') addChordTier(1);
   else if (topic === 'lv2') addChordTier(2);
   else if (topic === 'lv3') addChordTier(3);
   else if (topic === 'diatonic') addDiatonic();
+  else if (topic === 'theory') addTheory();
   else if (topic === 'lookup') addLookups();
   else {
+    addIntervals();
     addMajorKeys();
     addMinorKeys();
     addChordTier(1);
     addChordTier(2);
     addChordTier(3);
     addDiatonic();
+    if (ui.reviewMode === 'choice') addTheory();
     addLookups();
   }
   return items;
@@ -951,6 +1146,105 @@ function buildCurrentSongPool() {
 function materializeQuestion(entry, mode) {
   const songPrefix = entry.songTitle ? `★ ${entry.songTitle} · ` : '';
 
+  // 0. Concept / "Why?" Theory Question
+  if (entry.kind === 'concept') {
+    const c = entry.concept;
+    const options = shuffle(c.options).map(v => ({ label: v, value: v }));
+    return {
+      mode: 'choice',
+      singleCol: true,
+      badge: `🧠 ${c.topic}`,
+      prompt: c.prompt,
+      sub: c.sub,
+      options,
+      correctValue: c.correct,
+      useFlats: false,
+      itemId: entry.itemId,
+      itemLabel: entry.itemLabel,
+      category: entry.category,
+      explanation: c.explanation,
+      tryTitle: `在鋼琴上驗證原理：${c.prompt.slice(0, 22)}`
+    };
+  }
+
+  // 1. Interval & Semitone Question (Lesson 1)
+  if (entry.kind === 'interval') {
+    const iv = entry.interval;
+    const rootStr = entry.root;
+    const rootPc = NOTE_TO_PC[rootStr];
+    const rootMidi = 60 + rootPc;
+    const targetMidi = rootMidi + iv.semis;
+    const targetPc = targetMidi % 12;
+    const useFlats = preferFlatsForRoot(rootStr) || iv.degree.startsWith('b');
+    const targetName = pcToName(targetPc, useFlats);
+    const hl = [
+      { midi: rootMidi, pc: rootPc, role: 'root', label: rootStr, degree: '1' },
+      { midi: targetMidi, pc: targetPc, role: 'ext', label: targetName, degree: iv.degree }
+    ];
+
+    if (mode === 'piano') {
+      return {
+        mode: 'piano',
+        badge: '📏 音程與半音點鍵',
+        prompt: `從 ${rootStr} 出發，請點出「${iv.name}（度數 ${iv.degree}）」的目標音（1 個音）`,
+        sub: `提示：從 ${rootStr} 往右數 ${iv.semis} 個半音（起點算 0，跨一格算 1）`,
+        targetPcs: [targetPc],
+        anchorHighlight: { midi: rootMidi, pc: rootPc, role: 'root', label: rootStr },
+        useFlats,
+        itemId: entry.itemId,
+        itemLabel: entry.itemLabel,
+        category: entry.category,
+        explanation: `從 <strong>${rootStr} (1)</strong> 往上 <strong>${iv.semis} 個半音</strong>就是 <strong>${targetName} (${iv.degree})</strong>。${iv.tip}`,
+        revealHighlights: hl,
+        playOnReveal: () => audio.playScale([rootMidi, targetMidi], 300),
+        tryTitle: `在鋼琴上練習從 ${rootStr} 找 ${iv.name} (${targetName})`,
+        tryHint: iv.tip
+      };
+    }
+
+    const askSemis = Math.random() < 0.5;
+    if (askSemis) {
+      const correctStr = `${iv.semis} 個半音`;
+      const wrongSemis = shuffle(INTERVALS.filter(x => x.semis !== iv.semis)).slice(0, 3).map(x => `${x.semis} 個半音`);
+      const options = shuffle([correctStr, ...wrongSemis]).map(v => ({ label: v, value: v }));
+      return {
+        mode: 'choice',
+        badge: '📏 音程與半音距離',
+        prompt: `「${iv.name}（度數 ${iv.degree}）」相隔幾個半音？`,
+        sub: `可試著在腦中以 C4 為起點推算到 ${pcToName(iv.semis % 12, iv.degree.startsWith('b'))}`,
+        options,
+        correctValue: correctStr,
+        useFlats,
+        itemId: entry.itemId,
+        itemLabel: entry.itemLabel,
+        category: entry.category,
+        explanation: `<strong>${iv.name}</strong> ＝ <code>＋${iv.semis} 個半音</code>（例如 ${rootStr} → ${targetName}）。${iv.tip}`,
+        revealHighlights: hl,
+        playOnReveal: () => audio.playScale([rootMidi, targetMidi], 300)
+      };
+    } else {
+      const correctStr = targetName;
+      const otherPcs = shuffle([0,1,2,3,4,5,6,7,8,9,10,11].filter(p => p !== targetPc && p !== rootPc)).slice(0, 3);
+      const options = shuffle([correctStr, ...otherPcs.map(p => pcToName(p, useFlats))]).map(v => ({ label: v, value: v }));
+      return {
+        mode: 'choice',
+        badge: '📏 音程推算',
+        prompt: `從 ${rootStr} 往上「${iv.name}（＋${iv.semis} 半音，度數 ${iv.degree}）」是哪一個音？`,
+        sub: '記住起點算 0，往右跨出一格才算 +1',
+        options,
+        correctValue: correctStr,
+        useFlats,
+        itemId: entry.itemId,
+        itemLabel: entry.itemLabel,
+        category: entry.category,
+        explanation: `${rootStr} 往上 ${iv.semis} 個半音是 <strong>${targetName} (${iv.degree})</strong>。${iv.tip}`,
+        revealHighlights: hl,
+        playOnReveal: () => audio.playScale([rootMidi, targetMidi], 300)
+      };
+    }
+  }
+
+  // 2. Keys (Major / Minor / Relative / Harmonic)
   if (entry.kind === 'key') {
     const k = entry.keyObj;
     const isMinor = k.mode === 'minor';
@@ -964,36 +1258,35 @@ function materializeQuestion(entry, mode) {
           mode: 'piano',
           badge: `${songPrefix}${isMinor ? '12 小調 Key 圖像' : '12 大調 Key 圖像'}`,
           prompt: `請點出 ${k.name} 會用到的全部黑鍵（${blackPcsInKey.length} 個）`,
-          sub: isMinor ? `提示：諗下佢嘅關係大調 ${getKeyById(k.relMajor).name}！` : '用黑鍵幾何形狀回想一下！',
+          sub: isMinor ? `提示：回想它的關係大調 ${getKeyById(k.relMajor).name}` : '利用黑鍵幾何形狀回想一下',
           targetPcs: blackPcsInKey,
           useFlats: k.sigType === 'flat',
           itemId: entry.itemId,
           itemLabel: entry.itemLabel,
           category: entry.category,
-          explanation: `<strong>${k.name}</strong> 嘅黑鍵係 <code>${blackNames.join(' · ')}</code>（完整調號：${k.sigCount}${k.sigType === 'sharp' ? '#' : 'b'}）。${k.visualTip}`,
+          explanation: `<strong>${k.name}</strong> 的黑鍵為 <code>${blackNames.join(' · ')}</code>（完整調號：${k.sigCount}${k.sigType === 'sharp' ? '#' : 'b'}）。${k.visualTip}`,
           revealHighlights: hl,
           playOnReveal: () => audio.playScale(hl.map(x => x.midi), 210),
-          tryTitle: `在 Korg C1 Air 雙手摸熟 ${k.name} 黑鍵形狀`,
+          tryTitle: `在鋼琴上雙手熟悉 ${k.name} 的黑鍵形狀`,
           tryHint: k.visualTip,
           tryKeyId: k.id
         };
       } else {
-        // C Major or Am (0 black keys) -> ask Harmonic Minor 7th for Am, or C Major triad for C
         if (isMinor) {
           return {
             mode: 'piano',
             badge: `${songPrefix}Harmonic Minor`,
-            prompt: `A Minor 冇升降號，但 Harmonic Minor 會臨時升高邊一粒黑鍵？`,
-            sub: '點出會變成 E7 主角嘅嗰 1 粒音！',
+            prompt: `A Minor 沒有升降記號，但 Harmonic Minor 會臨時升高哪一個黑鍵？`,
+            sub: '點出構成 E7 導音引力的那 1 個音',
             targetPcs: [8],
             useFlats: false,
             itemId: entry.itemId,
             itemLabel: entry.itemLabel,
             category: entry.category,
-            explanation: `A Harmonic Minor 會臨時將第 7 音 G 升半音變 <strong>G#</strong>，構成張力十足嘅 <code>E7 → Am</code>！`,
+            explanation: `A Harmonic Minor 會臨時將第 7 音 G 升高半音成為 <strong>G# (#7)</strong>，形成具強烈回歸引力的 <code>E7 → Am</code>。`,
             revealHighlights: keyToHighlights(k, { useHarmonic: true }),
             playOnReveal: () => audio.playScale(keyToHighlights(k, { useHarmonic: true }).map(x => x.midi), 220),
-            tryTitle: `在 Korg C1 Air 試彈 A Harmonic Minor（留意 G#）`,
+            tryTitle: `在鋼琴上試彈 A Harmonic Minor（留意 G# 導音）`,
             tryKeyId: 'Am'
           };
         } else {
@@ -1002,13 +1295,13 @@ function materializeQuestion(entry, mode) {
             mode: 'piano',
             badge: `${songPrefix}C Major`,
             prompt: `C Major 有 0 個黑鍵！請點出 C Major 主和弦 (1-3-5)`,
-            sub: '熱身一題：點出 C、E、G',
+            sub: '熱身題：點出 C、E、G',
             targetPcs: [0, 4, 7],
             useFlats: false,
             itemId: entry.itemId,
             itemLabel: entry.itemLabel,
             category: entry.category,
-            explanation: `C Major 全白鍵（0 個升降），關係小調係 <strong>A Minor</strong>。`,
+            explanation: `C Major 全部為白鍵（0 個升降記號），關係小調為 <strong>A Minor</strong>。`,
             revealHighlights: chordToHighlights(cObj),
             playOnReveal: () => audio.playChord(cObj.notes.map(n => n.midi)),
             tryKeyId: 'C'
@@ -1017,7 +1310,6 @@ function materializeQuestion(entry, mode) {
       }
     }
 
-    // Choice mode for Keys: randomly ask Signature OR Relative Key OR Harmonic 7th (for minor)
     const askType = isMinor
       ? pickRandom(['sig', 'rel', 'h7'])
       : pickRandom(['sig', 'rel']);
@@ -1036,8 +1328,8 @@ function materializeQuestion(entry, mode) {
         mode: 'choice',
         singleCol: true,
         badge: `${songPrefix}調號記憶`,
-        prompt: `${k.name} 有邊幾個 Sharp / Flat？`,
-        sub: isMinor ? '記得可以靠佢嘅關係大調推算！' : '回想一下琴鍵上嘅黑鍵形狀',
+        prompt: `${k.name} 包含哪幾個 Sharp / Flat？`,
+        sub: isMinor ? '提示：可由它的關係大調推算' : '回想琴鍵上的黑鍵幾何形狀',
         options,
         correctValue: correctStr,
         useFlats: k.sigType === 'flat',
@@ -1047,7 +1339,7 @@ function materializeQuestion(entry, mode) {
         explanation: `<strong>${k.name}</strong>：<code>${correctStr}</code>。${k.visualTip}`,
         revealHighlights: hl,
         playOnReveal: () => audio.playScale(hl.map(x => x.midi), 200),
-        tryTitle: `在 Korg C1 Air 試彈一次 ${k.name} 音階`,
+        tryTitle: `在鋼琴上試彈一次 ${k.name} 音階`,
         tryKeyId: k.id
       };
     } else if (askType === 'rel') {
@@ -1058,47 +1350,47 @@ function materializeQuestion(entry, mode) {
       return {
         mode: 'choice',
         badge: `${songPrefix}關係大小調`,
-        prompt: `${k.name} 嘅關係${isMinor ? '大調 (Relative Major)' : '小調 (Relative Minor)'} 係邊個？`,
-        sub: isMinor ? '由小調主音向右數 3 個半音！' : '由大調主音向左退 3 個半音！',
+        prompt: `${k.name} 的關係${isMinor ? '大調 (Relative Major)' : '小調 (Relative Minor)'} 是哪一個？`,
+        sub: isMinor ? '由小調主音往右數 3 個半音' : '由大調主音往左退 3 個半音',
         options,
         correctValue: correctStr,
         useFlats: k.sigType === 'flat',
         itemId: entry.itemId,
         itemLabel: entry.itemLabel,
         category: entry.category,
-        explanation: `<strong>${k.name} ↔ ${correctStr}</strong> 共用同一套調號（${k.sigCount === 0 ? '0 升降' : k.accidentals.join(', ')}）！`,
+        explanation: `<strong>${k.name} ↔ ${correctStr}</strong> 共用同一套調號（${k.sigCount === 0 ? '0 個升降記號' : k.accidentals.join(', ')}）。`,
         revealHighlights: hl,
         tryKeyId: k.id
       };
     } else {
-      // Harmonic Minor raised 7th
       const correctStr = `${displayNote(k.harmonic7.note)}（構成 ${k.harmonic7.dom7}）`;
       const wrongNotes = shuffle(k.scale.slice(1, 6)).slice(0, 3).map(n => `${n}`);
       const options = shuffle([correctStr, ...wrongNotes]).map(v => ({ label: v, value: v }));
       return {
         mode: 'choice',
         badge: `${songPrefix}Harmonic Minor`,
-        prompt: `${k.name} 用 Harmonic Minor 時，會臨時升高第 7 音變做邊粒音？`,
-        sub: '想想佢嘅屬七和弦 V7 裡面邊粒音被升高！',
+        prompt: `${k.name} 使用 Harmonic Minor 時，會臨時將第 7 音升高為哪一個音？`,
+        sub: '回想它的屬七和弦 V7 中哪一個音被升高半音',
         options,
         correctValue: correctStr,
         useFlats: k.sigType === 'flat',
         itemId: entry.itemId,
         itemLabel: entry.itemLabel,
         category: entry.category,
-        explanation: `${k.name} 嘅 Harmonic Minor 升第 7 音做 <strong>${displayNote(k.harmonic7.note)}</strong>，形成充滿張力嘅 <code>${k.harmonic7.dom7} → ${k.short}</code>！`,
+        explanation: `${k.name} 的 Harmonic Minor 將第 7 音升高為 <strong>${displayNote(k.harmonic7.note)}</strong>，形成張力強烈的 <code>${k.harmonic7.dom7} → ${k.short}</code>。`,
         revealHighlights: keyToHighlights(k, { useHarmonic: true }),
         playOnReveal: () => audio.playScale(keyToHighlights(k, { useHarmonic: true }).map(x => x.midi), 220),
-        tryTitle: `在真琴試彈 ${k.harmonic7.dom7} → ${k.short} 感受 Harmonic Minor 張力`,
+        tryTitle: `在鋼琴上試彈 ${k.harmonic7.dom7} → ${k.short} 感受導音引力`,
         tryKeyId: k.id
       };
     }
   }
 
+  // 3. Diatonic Chords
   if (entry.kind === 'diatonic') {
     const k = entry.keyObj;
     const dia = getDiatonicChords(k, false);
-    const degIdx = pickRandom([1, 2, 3, 4, 5]); // ii, iii, IV, V, vi
+    const degIdx = pickRandom([1, 2, 3, 4, 5]);
     const target = dia[degIdx];
     const parsedTarget = parseChordSymbol(target.seventh) || parseChordSymbol(target.triad);
 
@@ -1106,17 +1398,17 @@ function materializeQuestion(entry, mode) {
       return {
         mode: 'piano',
         badge: `${songPrefix}順階和弦實戰`,
-        prompt: `在 ${k.name} 裡，請點出第 ${target.degree} 級和弦「${target.roman}」（${target.triad}）嘅組成音`,
-        sub: `提示：${k.name} 調號為 ${k.sigCount === 0 ? '無升降' : k.accidentals.join(', ')}`,
+        prompt: `在 ${k.name} 中，請點出第 ${target.degree} 級和弦「${target.roman}」（${target.triad}）的組成音`,
+        sub: `提示：${k.name} 調號為 ${k.sigCount === 0 ? '無升降記號' : k.accidentals.join(', ')}`,
         targetPcs: [...new Set(parseChordSymbol(target.triad).notes.map(n => n.pc))],
         useFlats: k.sigType === 'flat',
         itemId: entry.itemId,
         itemLabel: entry.itemLabel,
         category: entry.category,
-        explanation: `${k.name} 第 ${target.degree} 級（${target.roman}）係 <strong>${target.triad}</strong>（七和弦版：<code>${target.seventh}</code>）。`,
+        explanation: `${k.name} 第 ${target.degree} 級（${target.roman} · ${target.func}）為 <strong>${target.triad}</strong>（七和弦版：<code>${target.seventh}</code>）。`,
         revealHighlights: chordToHighlights(parseChordSymbol(target.triad)),
         playOnReveal: () => audio.playChord(parseChordSymbol(target.triad).notes.map(n => n.midi)),
-        tryTitle: `在 Korg C1 Air 試彈 ${k.name} 順階進行（I → IV → V → vi）`,
+        tryTitle: `在鋼琴上試彈 ${k.name} 順階進行（I → IV → V → vi）`,
         tryKeyId: k.id
       };
     }
@@ -1129,45 +1421,45 @@ function materializeQuestion(entry, mode) {
       mode: 'choice',
       singleCol: true,
       badge: `${songPrefix}順階級數`,
-      prompt: `在 ${k.name} 裡面，第 ${target.degree} 級（${target.roman}）順階和弦係邊個？`,
-      sub: '記住大調性質：1,4,5 大｜2,3,6 小｜7 半減',
+      prompt: `在 ${k.name} 中，第 ${target.degree} 級（${target.roman}）順階和弦是哪一個？`,
+      sub: '大調固定規律：1,4,5 大｜2,3,6 小｜7 半減',
       options,
       correctValue: correctStr,
       useFlats: k.sigType === 'flat',
       itemId: entry.itemId,
       itemLabel: entry.itemLabel,
       category: entry.category,
-      explanation: `${k.name} 順階第 ${target.degree} 級（${target.roman}）係 <strong>${target.triad}</strong>（流行常用 <code>${target.seventh}</code>）。`,
+      explanation: `${k.name} 順階第 ${target.degree} 級（${target.roman} · ${target.func}）為 <strong>${target.triad}</strong>（七和弦版：<code>${target.seventh}</code>）。`,
       revealHighlights: parsedTarget ? chordToHighlights(parsedTarget) : null,
       playOnReveal: () => parsedTarget && audio.playChord(parsedTarget.notes.map(n => n.midi)),
       tryKeyId: k.id
     };
   }
 
-  // Chord or Exact Chord (including Slash Chords!)
+  // 4. Chord or Exact Chord (including Slash Chords)
   const cObj = entry.kind === 'exactChord'
     ? entry.chordObj
     : buildChord(entry.root, entry.typeId);
 
   const uniquePcs = [...new Set(cObj.notes.map(n => n.pc))];
-  const noteNamesStr = cObj.notes.map(n => n.role === 'bass' ? `[左手低音 ${n.name}]` : n.name).join(' - ');
+  const noteNamesStr = cObj.notes.map(n => n.role === 'bass' ? `[左手低音 ${n.name}]` : `${n.name}(${n.degree})`).join(' - ');
 
   if (mode === 'piano') {
     return {
       mode: 'piano',
       badge: `${songPrefix}和弦點鍵（Lv.${cObj.type.tier}）`,
-      prompt: `請在琴鍵點出 ${cObj.symbol} 嘅全部組成音（${uniquePcs.length} 個音）`,
-      sub: cObj.bass ? `Slash Chord：右手 ${cObj.root}${cObj.type.symbol || ' Major'} ＋ 左手低音 ${cObj.bass}` : `先諗熟嘅 ${cObj.root} 三和弦，再加／改色彩音！`,
+      prompt: `請在琴鍵上點出 ${cObj.symbol} 的全部組成音（${uniquePcs.length} 個音）`,
+      sub: cObj.bass ? `Slash Chord：右手 ${cObj.root}${cObj.type.symbol || ' Major'} ＋ 左手低音 ${cObj.bass}` : `先定位熟悉的 ${cObj.root} 三和弦，再加入或調整色彩音`,
       targetPcs: uniquePcs,
       useFlats: preferFlatsForRoot(cObj.root),
       itemId: entry.itemId,
       itemLabel: entry.itemLabel,
       category: entry.category,
-      explanation: `<strong>${cObj.symbol}</strong>（公式 <code>${cObj.type.formula}</code>）組成音：<code>${noteNamesStr}</code>。<br>${cObj.type.shortDesc}`,
+      explanation: `<strong>${cObj.symbol}</strong>（公式 <code>${cObj.type.formula}</code>）組成音：<code>${noteNamesStr}</code>。<br>${cObj.type.semitoneSteps}<br>${cObj.type.shortDesc}`,
       revealHighlights: chordToHighlights(cObj),
       playOnReveal: () => audio.playChord(cObj.notes.map(n => n.midi), { arp: false }),
-      tryTitle: `在 Korg C1 Air 摸熟 ${cObj.symbol} 嘅手型與轉位`,
-      tryHint: `${cObj.type.formula}｜${cObj.type.shortDesc}`,
+      tryTitle: `在鋼琴上熟悉 ${cObj.symbol} 的手型與轉位`,
+      tryHint: `${cObj.type.formula}｜${cObj.type.semitoneSteps}`,
       tryChord: cObj.symbol
     };
   }
@@ -1182,18 +1474,18 @@ function materializeQuestion(entry, mode) {
     return {
       mode: 'choice',
       badge: `${songPrefix}和弦組成（Lv.${cObj.type.tier}）`,
-      prompt: `${cObj.symbol} 由邊幾個音組成？`,
-      sub: cObj.bass ? '留意 Slash 後面係左手低音！' : `從 ${cObj.root} 嘅 1-3-5 推導出嚟`,
+      prompt: `${cObj.symbol} 由哪幾個音組成？`,
+      sub: cObj.bass ? '留意斜線後方為左手低音' : `從 ${cObj.root} 的 1-3-5 推導而出`,
       options,
       correctValue: correctStr,
       useFlats: preferFlatsForRoot(cObj.root),
       itemId: entry.itemId,
       itemLabel: entry.itemLabel,
       category: entry.category,
-      explanation: `<strong>${cObj.symbol}</strong> 公式：<code>${cObj.type.formula}</code> → <code>${noteNamesStr}</code>。${cObj.type.shortDesc}`,
+      explanation: `<strong>${cObj.symbol}</strong> 公式：<code>${cObj.type.formula}</code> → <code>${noteNamesStr}</code>。<br>${cObj.type.semitoneSteps}`,
       revealHighlights: chordToHighlights(cObj),
       playOnReveal: () => audio.playChord(cObj.notes.map(n => n.midi)),
-      tryTitle: `在 Korg C1 Air 試按 ${cObj.symbol}`,
+      tryTitle: `在鋼琴上試按 ${cObj.symbol}`,
       tryChord: cObj.symbol
     };
   } else {
@@ -1203,7 +1495,7 @@ function materializeQuestion(entry, mode) {
     return {
       mode: 'choice',
       badge: `${songPrefix}和弦公式（Lv.${cObj.type.tier}）`,
-      prompt: `「${cObj.type.label}」和弦嘅音程公式係咩？`,
+      prompt: `「${cObj.type.label}」和弦的度數公式是什麼？`,
       sub: `例如 ${cObj.symbol}：${cObj.type.feel}`,
       options,
       correctValue: correctStr,
@@ -1211,10 +1503,10 @@ function materializeQuestion(entry, mode) {
       itemId: entry.itemId,
       itemLabel: entry.itemLabel,
       category: entry.category,
-      explanation: `<strong>${cObj.type.label}</strong>＝<code>${correctStr}</code>（${cObj.symbol} = ${noteNamesStr}）。${cObj.type.shortDesc}`,
+      explanation: `<strong>${cObj.type.label}</strong>＝<code>${correctStr}</code>（${cObj.symbol} = ${noteNamesStr}）。${cObj.type.semitoneSteps}`,
       revealHighlights: chordToHighlights(cObj),
       playOnReveal: () => audio.playChord(cObj.notes.map(n => n.midi)),
-      tryTitle: `在 Korg C1 Air 用唔同根音試彈 ${cObj.type.label}`,
+      tryTitle: `在鋼琴上用不同根音試彈 ${cObj.type.label}`,
       tryChord: cObj.symbol
     };
   }
@@ -1232,9 +1524,9 @@ function generateEarQuestion() {
     return {
       mode: 'ear',
       singleCol: true,
-      badge: '🎧 Play by Ear · 流行級數聽辨',
-      prompt: '聽一聽呢段和弦進行，係邊一種經典套路？',
-      sub: '提示：專心聽最底層 Bass 音嘅走向同情緒轉折！',
+      badge: '🎧 Play by Ear · 經典級數聽辨',
+      prompt: '聆聽這段和弦進行，它屬於哪一種經典套路？',
+      sub: '提示：專注聆聽最底層低音（Bass）的走向與情緒轉折',
       options,
       correctValue: prog.id,
       useFlats: false,
@@ -1243,13 +1535,12 @@ function generateEarQuestion() {
       category: 'ear',
       playPrompt: () => audio.playProgression(midiLists, { stepMs: 920 }),
       playArp: () => audio.playProgression(midiLists, { stepMs: 1250 }),
-      explanation: `答案係 <strong>${prog.name}</strong>：<code>${prog.roman}</code>（C 調示範：${prog.chordsC.join(' → ')}）。<br>${prog.vibe}`,
-      tryTitle: `在 Korg C1 Air 試彈「${prog.name}」`,
+      explanation: `答案為 <strong>${prog.name}</strong>：<code>${prog.roman}</code>（C 調示範：${prog.chordsC.join(' → ')}）。<br>${prog.vibe}`,
+      tryTitle: `在鋼琴上試彈「${prog.name}」`,
       tryHint: `${prog.chordsC.join(' → ')}｜${prog.vibe}`
     };
   }
 
-  // Chord color ear training
   let types = CHORD_TYPES.filter(t => !['maj9', 'm9', '9', 'dim'].includes(t.id));
   if (ui.earTier === 'lv1') types = types.filter(t => t.tier === 1);
   else if (ui.earTier === 'lv12') types = types.filter(t => t.tier <= 2);
@@ -1266,8 +1557,8 @@ function generateEarQuestion() {
   return {
     mode: 'ear',
     badge: '🎧 Play by Ear · 和弦色彩聽辨',
-    prompt: '聽一聽呢個和弦嘅色彩，佢係邊種和弦？',
-    sub: `根音為 ${root}（唔使急，可以重播或者慢速分解聽）`,
+    prompt: '聆聽這個和弦的音響色彩，它屬於哪一種和弦？',
+    sub: `根音為 ${root}（可重複播放或以慢速分解仔細聆聽）`,
     options,
     correctValue: target.id,
     useFlats: preferFlatsForRoot(root),
@@ -1277,8 +1568,8 @@ function generateEarQuestion() {
     playPrompt: () => audio.playChord(cObj.notes.map(n => n.midi), { arp: false }),
     playArp: () => audio.playChord(cObj.notes.map(n => n.midi), { arp: true }),
     revealHighlights: chordToHighlights(cObj),
-    explanation: `答案係 <strong>${cObj.symbol}（${target.label}）</strong>！感覺：${target.feel}。${target.shortDesc}`,
-    tryTitle: `在 Korg C1 Air 反覆聽辨 ${cObj.symbol} 嘅色彩`,
+    explanation: `答案為 <strong>${cObj.symbol}（${target.label}）</strong>。色彩：${target.feel}。${target.shortDesc}`,
+    tryTitle: `在鋼琴上反覆聽辨 ${cObj.symbol} 的色彩`,
     tryChord: cObj.symbol
   };
 }
@@ -1289,7 +1580,7 @@ function openMasteryOverviewModal() {
       .sort((a, b) => (a[1].nextReviewAt || 0) - (b[1].nextReviewAt || 0));
 
     if (!entries.length) {
-      body.innerHTML = `<div class="empty-state"><div class="empty-icon">🌱</div><p>做完幾題「⚡ 複習」後，你嘅每個知識點熟練度都會列喺呢度，隨時可以手動調整複習頻率！</p></div>`;
+      body.innerHTML = `<div class="empty-state"><div class="empty-icon">🌱</div><p>完成幾題「⚡ 複習」後，各項知識點的熟練度都會顯示於此，你可隨時手動調整複習頻率。</p></div>`;
       return;
     }
 
@@ -1299,10 +1590,10 @@ function openMasteryOverviewModal() {
     body.innerHTML = `
       <div class="btn-row" style="margin-bottom:12px;">
         <span class="badge-rose">🔴 未穩：${counts.unsteady}</span>
-        <span class="badge-warn">🟡 記緊中：${counts.learning}</span>
+        <span class="badge-warn">🟡 記憶中：${counts.learning}</span>
         <span class="badge-green">🟢 已長期記住：${counts.mastered}</span>
       </div>
-      <p class="muted-sm" style="margin-top:0;">點選右邊按鈕，隨時將項目切換成「已長期記住（降低頻率）」或「未穩（加強複習）」：</p>
+      <p class="muted-sm" style="margin-top:0;">點選右側按鈕，隨時將項目調整為「已長期記住（降低複習頻率）」或「未穩（加強複習）」：</p>
       <div data-mlist="1"></div>
     `;
     const listEl = $('[data-mlist="1"]', body);
@@ -1333,8 +1624,7 @@ function openMasteryOverviewModal() {
 }
 
 // ============================================================
-// TAB 3: 🎹 字典 (1-Second Color-Coded Lookup + Auto Capture)
-// NO "Guess First" toggle per user preference!
+// TAB 3: 🎹 字典 (1-Second Color-Coded Lookup + Degrees + Auto Capture)
 // ============================================================
 function renderDictionaryTab(container) {
   const seg = document.createElement('div');
@@ -1354,7 +1644,6 @@ function renderDictionaryTab(container) {
     renderKeyDictionary(container);
   }
 
-  // Lookup History Auto-Capture Card (常查自動捕獲 → 送入複習)
   renderLookupCaptureCard(container);
 }
 
@@ -1372,26 +1661,26 @@ function renderChordDictionary(container) {
 
   card.innerHTML = `
     <form class="search-row" data-csearch="1">
-      <input class="input" type="text" placeholder="直接輸入和弦，如 C#m7b5、F/G、C/D、Am(maj7)" data-cinput="1" />
+      <input class="input" type="text" placeholder="直接輸入和弦，例如 C#m7b5、F/G、C/D、Am(maj7)" data-cinput="1" />
       <button class="btn btn-primary btn-sm" type="submit" style="flex-shrink:0;">查詢</button>
     </form>
 
-    <div class="muted-sm" style="margin-bottom:5px;font-weight:700;">1. 揀根音 Root</div>
+    <div class="muted-sm" style="margin-bottom:5px;font-weight:700;">1. 選擇根音 Root</div>
     <div class="pill-strip" data-roots="1"></div>
 
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
-      <span class="muted-sm" style="font-weight:700;">2. 揀和弦類型</span>
+      <span class="muted-sm" style="font-weight:700;">2. 選擇和弦類型</span>
       <div class="btn-row" style="gap:5px;">
         <button class="btn btn-xs ${ui.dictTier === 1 ? 'btn-primary' : 'btn-outline'}" data-tier="1">Lv.1 基礎</button>
-        <button class="btn btn-xs ${ui.dictTier === 2 ? 'btn-primary' : 'btn-outline'}" data-tier="2">Lv.2 流行</button>
-        <button class="btn btn-xs ${ui.dictTier === 3 ? 'btn-primary' : 'btn-outline'}" data-tier="3">Lv.3 華麗張力</button>
+        <button class="btn btn-xs ${ui.dictTier === 2 ? 'btn-primary' : 'btn-outline'}" data-tier="2">Lv.2 七／六和弦</button>
+        <button class="btn btn-xs ${ui.dictTier === 3 ? 'btn-primary' : 'btn-outline'}" data-tier="3">Lv.3 張力與九和弦</button>
       </div>
     </div>
     <div class="chip-wrap" data-ctypes="1" style="margin-bottom:12px;"></div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
       <div>
-        <label class="muted-sm" style="display:block;font-weight:700;margin-bottom:4px;">Slash 低音（可選，如 C/D）</label>
+        <label class="muted-sm" style="display:block;font-weight:700;margin-bottom:4px;">Slash 低音（選填，如 C/D）</label>
         <select class="select" data-bass="1" style="padding:7px 9px;font-size:13.5px;">
           <option value="">無（一般和弦）</option>
           ${ROOT_OPTIONS.map(r => `<option value="${r}" ${ui.dictBass === r ? 'selected' : ''}>/ ${r}（左手低音 ${r}）</option>`).join('')}
@@ -1409,9 +1698,10 @@ function renderChordDictionary(container) {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <div>
           <span style="font-size:24px;font-weight:900;letter-spacing:-0.02em;">${cObj.symbol}</span>
-          <span class="muted-sm" style="margin-left:8px;">公式 <code>${cObj.type.formula}</code></span>
+          <span class="muted-sm" style="margin-left:8px;">度數公式 <code>${cObj.type.formula}</code></span>
         </div>
         <div class="btn-row" style="gap:6px;">
+          <button type="button" class="btn btn-xs ${ui.dictShowDegrees ? 'btn-primary-soft' : 'btn-outline'}" data-togdeg="1">1-3-5 度數：${ui.dictShowDegrees ? '開' : '關'}</button>
           <button type="button" class="btn btn-xs btn-primary" data-play="block">🔊 柱式</button>
           <button type="button" class="btn btn-xs btn-outline" data-play="arp">🎵 分解</button>
         </div>
@@ -1421,36 +1711,37 @@ function renderChordDictionary(container) {
         <strong>組成音：</strong>
         ${cObj.notes.map(n => {
           const cls = n.role === 'bass' ? 'badge-purple' : (n.role === 'ext' ? 'badge-orange' : 'badge-blue');
-          return `<span class="${cls}" style="margin-right:4px;">${n.role === 'bass' ? 'Bass ' : ''}${n.name}</span>`;
+          return `<span class="${cls}" style="margin-right:4px;">${n.name} (${n.degree})</span>`;
         }).join('')}
       </div>
+
+      <div class="semitone-bar">📏 半音距離：${cObj.type.semitoneSteps}</div>
 
       <div class="piano-wrap" data-kb="1"></div>
 
       <div class="color-legend">
-        <span class="legend-item"><span class="dot dot-blue"></span>藍色＝你熟嘅 1-3-5 基礎三和弦</span>
+        <span class="legend-item"><span class="dot dot-blue"></span>藍色＝1-3-5 基礎三和弦</span>
         <span class="legend-item"><span class="dot dot-orange"></span>橘色＝延伸／變化音</span>
         ${cObj.bass ? '<span class="legend-item"><span class="dot dot-purple"></span>紫色＝Slash 左手低音</span>' : ''}
       </div>
 
       <p style="margin:8px 0 4px;font-size:13.5px;">${cObj.type.shortDesc}</p>
-      <p class="muted-sm" style="margin:0 0 10px;">情緒色彩：${cObj.type.feel} · 流行用法：${cObj.type.popUsage}</p>
+      <p class="muted-sm" style="margin:0 0 10px;">聽覺色彩：${cObj.type.feel} · 常見用法：${cObj.type.usage}</p>
 
       <div class="btn-row">
         <button type="button" class="btn btn-xs btn-ext-soft" data-addtry="1">📌 加入待試彈</button>
         <button type="button" class="btn btn-xs btn-primary-soft" data-addrev="1">⚡ 加入複習重點</button>
-        <button type="button" class="btn btn-xs btn-secondary" data-askai="1">❓ 問 AI 呢個和弦</button>
+        <button type="button" class="btn btn-xs btn-secondary" data-askai="1">❓ 問 AI 這個和弦</button>
       </div>
     </div>
   `;
 
-  // Bind search
   $('[data-csearch="1"]', card).onsubmit = (e) => {
     e.preventDefault();
     const val = $('[data-cinput="1"]', card).value;
     const parsed = parseChordSymbol(val);
     if (!parsed) {
-      showToast('識別唔到呢個和弦寫法，試下如 C#m7b5、F/G、Bbadd9');
+      showToast('無法識別此和弦寫法，請嘗試例如 C#m7b5、F/G、Bbadd9');
       return;
     }
     ui.dictRoot = parsed.root;
@@ -1463,7 +1754,6 @@ function renderChordDictionary(container) {
     renderCurrentTab();
   };
 
-  // Bind roots
   const rootStrip = $('[data-roots="1"]', card);
   ROOT_OPTIONS.forEach(r => {
     const b = document.createElement('button');
@@ -1480,12 +1770,10 @@ function renderChordDictionary(container) {
     rootStrip.appendChild(b);
   });
 
-  // Bind tier buttons
   $$('[data-tier]', card).forEach(b => {
     b.onclick = () => { ui.dictTier = Number(b.dataset.tier); renderCurrentTab(); };
   });
 
-  // Bind chord type chips
   const ctWrap = $('[data-ctypes="1"]', card);
   CHORD_TYPES.filter(t => t.tier === ui.dictTier).forEach(t => {
     const b = document.createElement('button');
@@ -1516,17 +1804,22 @@ function renderChordDictionary(container) {
     renderCurrentTab();
   };
 
+  $('[data-togdeg="1"]', card).onclick = () => {
+    ui.dictShowDegrees = !ui.dictShowDegrees;
+    renderCurrentTab();
+  };
+
   $('[data-play="block"]', card).onclick = () => audio.playChord(cObj.notes.map(n => n.midi), { arp: false });
   $('[data-play="arp"]', card).onclick = () => audio.playChord(cObj.notes.map(n => n.midi), { arp: true });
 
   $('[data-addtry="1"]', card).onclick = () => {
     const added = store.addToTryQueue({
-      title: `在 Korg C1 Air 試彈 ${cObj.symbol}（${invLabels[cObj.inversion]}）`,
-      hint: `組成音：${cObj.notes.map(n => n.name).join(' - ')}｜${cObj.type.shortDesc}`,
+      title: `在鋼琴上試彈 ${cObj.symbol}（${invLabels[cObj.inversion]}）`,
+      hint: `組成音：${cObj.notes.map(n => `${n.name}(${n.degree})`).join(' - ')}｜${cObj.type.semitoneSteps}`,
       source: '來自字典',
       chord: cObj.symbol
     });
-    showToast(added ? `已將 ${cObj.symbol} 加入「📌 待試彈」！` : '已經喺待試彈清單入面啦');
+    showToast(added ? `已將 ${cObj.symbol} 加入「📌 待試彈」！` : '此項目已在待試彈清單中');
   };
 
   $('[data-addrev="1"]', card).onclick = () => {
@@ -1536,14 +1829,15 @@ function renderChordDictionary(container) {
   };
 
   $('[data-askai="1"]', card).onclick = async () => {
-    await copyText(`我正在學流行鋼琴（動漫／J-pop／廣東歌），剛剛查了和弦「${cObj.symbol}」（公式 ${cObj.type.formula}，組成音 ${cObj.notes.map(n => n.name).join('-')}）。請用香港中文＋英文音樂術語教我這個和弦在流行曲最常見的進行和好聽的雙手 Voicing 彈法：`);
+    await copyText(`我正在學習鋼琴樂理，剛查詢了和弦「${cObj.symbol}」（公式 ${cObj.type.formula}，組成音 ${cObj.notes.map(n => n.name).join('-')}）。請以繁體中文書面語搭配英文音樂術語，為我說明這個和弦背後的和聲原理、常見進行與好聽的雙手 Voicing 彈法：`);
     showToast('已複製 AI 提問詞！');
   };
 
   renderKeyboard($('[data-kb="1"]', card), {
-    startMidi: 48, endMidi: 76,
+    startMidi: 60, endMidi: 83,
     highlights: hl,
-    useFlats: preferFlatsForRoot(cObj.root)
+    useFlats: preferFlatsForRoot(cObj.root),
+    showDegrees: ui.dictShowDegrees
   });
 
   container.appendChild(card);
@@ -1597,14 +1891,14 @@ function renderKeyDictionary(container) {
       <div class="piano-wrap" data-kb="1"></div>
 
       <div class="color-legend">
-        <span class="legend-item"><span class="dot dot-blue"></span>主音 Root</span>
-        <span class="legend-item"><span class="dot dot-teal"></span>白鍵音階</span>
+        <span class="legend-item"><span class="dot dot-blue"></span>主音 1 (Root)</span>
+        <span class="legend-item"><span class="dot dot-teal"></span>白鍵音階（含音級 1–7）</span>
         <span class="legend-item"><span class="dot dot-orange"></span>黑鍵形狀</span>
-        ${useH ? '<span class="legend-item"><span class="dot dot-rose"></span>Harmonic 臨時升第 7 音</span>' : ''}
+        ${useH ? '<span class="legend-item"><span class="dot dot-rose"></span>Harmonic 臨時升第 7 音 (#7)</span>' : ''}
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-        <strong style="font-size:13.5px;">順階和弦 Diatonic Chords（點按即聽＆查）</strong>
+        <strong style="font-size:13.5px;">順階和弦 Diatonic Chords（點按即聽與查看）</strong>
         <button class="btn btn-xs btn-outline" data-tog7="1">${ui.dictDiatonic7 ? '顯示：七和弦版' : '顯示：三和弦版'}</button>
       </div>
       <div class="diatonic-grid" data-dia="1"></div>
@@ -1657,19 +1951,19 @@ function renderKeyDictionary(container) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `diatonic-btn ${d.isHarmonic ? 'is-harmonic' : ''}`;
-    btn.innerHTML = `<span class="roman">${d.roman}</span><span class="cname">${sym}</span>`;
+    btn.innerHTML = `<span class="roman">${d.roman} · ${d.func.split(' ')[0]}</span><span class="cname">${sym}</span>`;
     btn.onclick = () => openChordPeekModal(sym);
     diaGrid.appendChild(btn);
   });
 
   $('[data-addtry="1"]', card).onclick = () => {
     const added = store.addToTryQueue({
-      title: `在 Korg C1 Air 試彈 ${kObj.name} 音階＋順階和弦`,
+      title: `在鋼琴上試彈 ${kObj.name} 音階與順階和弦`,
       hint: kObj.visualTip,
       source: '來自字典',
       keyId: kObj.id
     });
-    showToast(added ? `已將 ${kObj.name} 加入「📌 待試彈」！` : '已經喺待試彈清單入面啦');
+    showToast(added ? `已將 ${kObj.name} 加入「📌 待試彈」！` : '此項目已在待試彈清單中');
   };
 
   $('[data-addrev="1"]', card).onclick = () => {
@@ -1679,9 +1973,10 @@ function renderKeyDictionary(container) {
   };
 
   renderKeyboard($('[data-kb="1"]', card), {
-    startMidi: 48, endMidi: 76,
+    startMidi: 60, endMidi: 83,
     highlights: hl,
-    useFlats: kObj.sigType === 'flat'
+    useFlats: kObj.sigType === 'flat',
+    showDegrees: true
   });
 
   container.appendChild(card);
@@ -1699,7 +1994,7 @@ function renderLookupCaptureCard(container) {
   `;
 
   if (!recent.length) {
-    card.innerHTML += `<p class="muted-sm" style="margin:0;">你每次喺上面查詢過嘅 Key 同和弦都會自動記喺呢度，方便將經常忘記嘅項目一鍵送入「⚡ 複習」！</p>`;
+    card.innerHTML += `<p class="muted-sm" style="margin:0;">每次在上方查詢過的調性與和弦都會自動記錄於此，方便將經常遺忘的項目一鍵送入「⚡ 複習」。</p>`;
     container.appendChild(card);
     return;
   }
@@ -1733,8 +2028,8 @@ function renderLookupCaptureCard(container) {
     }
     $('[data-try="1"]', row).onclick = () => {
       store.addToTryQueue({
-        title: `在 Korg C1 Air 試彈：${item.label}`,
-        hint: '你在字典多次查詢過呢個項目，上琴摸一次手感最易記！',
+        title: `在鋼琴上試彈：${item.label}`,
+        hint: '你在字典多次查詢過此項目，親自上琴感受手型最有助於長期記憶！',
         source: '來自常查紀錄',
         chord: item.kind === 'chord' ? item.id : '',
         keyId: item.kind === 'key' ? item.id : ''
@@ -1748,18 +2043,18 @@ function renderLookupCaptureCard(container) {
 }
 
 // ============================================================
-// TAB 4: 📌 待試彈 (Pure Temporary Queue — Separate from Songs!)
+// TAB 4: 📌 待試彈 (Pure Temporary Queue — Separate from Songs)
 // ============================================================
 function renderQueueTab(container) {
   const intro = document.createElement('div');
   intro.className = 'card';
   intro.innerHTML = `
     <h2 class="section-title" style="margin-bottom:4px;">📌 待上琴試彈（暫存清單）</h2>
-    <p class="muted-sm" style="margin:0 0 12px;">平時搭車看教室、做複習存低嘅試彈小提示。唔佔用你 45–60 分鐘正課時間——<strong>練完琴關機前花 1–2 分鐘在 Korg C1 Air 試完按 ✓ 就清空！</strong></p>
+    <p class="muted-sm" style="margin:0 0 12px;">平時閱讀教室或複習時存下的試彈提示，不佔用正式練琴時間——<strong>練完琴後花 1–2 分鐘在鋼琴上試彈確認，按 ✓ 即可清空。</strong></p>
     <form data-qform="1" style="display:grid;gap:8px;">
-      <input class="input" type="text" placeholder="手動加一項試彈，例如：試彈 Ab Major 黑鍵形狀 / C/D 接 G" data-qtitle="1" required />
+      <input class="input" type="text" placeholder="手動新增試彈項目，例如：試彈 Ab Major 黑鍵形狀 / C/D 接 G" data-qtitle="1" required />
       <div style="display:flex;gap:8px;">
-        <input class="input" type="text" placeholder="附加和弦預覽（可留空，如 F/G）" data-qchord="1" />
+        <input class="input" type="text" placeholder="附加和弦預覽（選填，如 F/G）" data-qchord="1" />
         <button class="btn btn-primary btn-sm" type="submit" style="flex-shrink:0;">＋ 加入暫存</button>
       </div>
     </form>
@@ -1783,7 +2078,7 @@ function renderQueueTab(container) {
     empty.innerHTML = `
       <div class="empty-icon">🎉</div>
       <p style="font-weight:800;margin:0 0 6px;">暫存清單已清空！</p>
-      <p class="muted-sm" style="margin:0;">下次搭車睇「📘 教室」或做「⚡ 複習」遇上想摸真琴感受嘅內容，隨時一鍵存入嚟呢度。</p>
+      <p class="muted-sm" style="margin:0;">下次閱讀「📘 教室」或進行「⚡ 複習」時，遇到想在真琴上親手感受的內容，隨時可一鍵存入這裡。</p>
     `;
     container.appendChild(empty);
     return;
@@ -1808,7 +2103,7 @@ function renderQueueTab(container) {
       ${expanded && hasPreview ? `<div class="piano-wrap" data-qkb="1" style="margin-bottom:8px;"></div>` : ''}
       <div class="btn-row" style="justify-content:space-between;align-items:center;">
         <div class="btn-row" style="gap:6px;">
-          ${hasPreview ? `<button type="button" class="btn btn-xs btn-outline" data-peek="1">${expanded ? '收起琴鍵' : '🎹 睇琴鍵色塊'}</button>` : ''}
+          ${hasPreview ? `<button type="button" class="btn btn-xs btn-outline" data-peek="1">${expanded ? '收起琴鍵' : '🎹 檢視琴鍵色塊'}</button>` : ''}
           ${parsedChord ? `<button type="button" class="btn btn-xs btn-primary-soft" data-listen="1">🔊 預聽 ${parsedChord.symbol}</button>` : ''}
         </div>
         <button type="button" class="btn btn-sm btn-success" data-done="1">✓ 試彈完成</button>
@@ -1817,10 +2112,11 @@ function renderQueueTab(container) {
 
     if (expanded && hasPreview) {
       renderKeyboard($('[data-qkb="1"]', el), {
-        startMidi: 48, endMidi: 76,
+        startMidi: 60, endMidi: 83,
         highlights: parsedChord ? chordToHighlights(parsedChord) : keyToHighlights(keyObj, { useHarmonic: keyObj.mode === 'minor' }),
         compact: true,
-        useFlats: parsedChord ? preferFlatsForRoot(parsedChord.root) : keyObj.sigType === 'flat'
+        useFlats: parsedChord ? preferFlatsForRoot(parsedChord.root) : keyObj.sigType === 'flat',
+        showDegrees: true
       });
     }
 
@@ -1851,7 +2147,7 @@ function renderQueueTab(container) {
 }
 
 // ============================================================
-// TAB 5: 🎵 曲目 (Minimalist Long-Term Archive + Street Piano Card)
+// TAB 5: 🎵 曲目 (Minimalist Long-Term Archive + Quick Cue Card)
 // Status options: 學習中 | 可彈完 | Ready
 // ============================================================
 function renderSongsTab(container) {
@@ -1867,7 +2163,6 @@ function renderSongsTab(container) {
   $('[data-addsong="1"]', top).onclick = () => openSongFormModal(null);
   container.appendChild(top);
 
-  // Filter pills
   const fStrip = document.createElement('div');
   fStrip.className = 'pill-strip';
   const filters = [
@@ -1898,9 +2193,9 @@ function renderSongsTab(container) {
     empty.className = 'card empty-state';
     empty.innerHTML = `
       <div class="empty-icon">🎼</div>
-      <p style="font-weight:700;margin:0 0 6px;">這個分類未有曲目</p>
-      <p class="muted-sm" style="margin:0 0 12px;">記低你依家跟老師學緊嘅歌名、Key、重點和弦同卡關小節，點亮 ★ 就會自動連動去「⚡ 複習」！</p>
-      <button class="btn btn-sm btn-primary" data-add="1">＋ 新增第一首歌</button>
+      <p style="font-weight:700;margin:0 0 6px;">這個分類暫無曲目</p>
+      <p class="muted-sm" style="margin:0 0 12px;">記下目前正在練習的歌名、調性 Key、重點和弦與卡關小節，點亮 ★ 即會自動連動至「⚡ 複習」。</p>
+      <button class="btn btn-sm btn-primary" data-add="1">＋ 新增第一首曲目</button>
     `;
     $('[data-add="1"]', empty).onclick = () => openSongFormModal(null);
     container.appendChild(empty);
@@ -1918,7 +2213,7 @@ function renderSongsTab(container) {
     const daysAgo = song.lastPlayedAt ? Math.floor((Date.now() - song.lastPlayedAt) / 86400000) : null;
     const staleWarn = daysAgo !== null && daysAgo >= 10
       ? `<span class="badge-warn" style="font-size:11.5px;">⏰ 已 ${daysAgo} 天未重溫</span>`
-      : `<span class="muted-sm" style="font-size:12px;">${daysAgo === 0 ? '今日彈過' : (daysAgo !== null ? `${daysAgo} 天前彈過` : '')}</span>`;
+      : `<span class="muted-sm" style="font-size:12px;">${daysAgo === 0 ? '今日已練習' : (daysAgo !== null ? `${daysAgo} 天前練過` : '')}</span>`;
 
     card.innerHTML = `
       <div class="song-top">
@@ -1940,23 +2235,23 @@ function renderSongsTab(container) {
 
       ${song.tips ? `
         <div class="song-note-block">
-          <span class="song-note-label">💡 Tips ＆ 易錯卡關小節</span>${escapeHtml(song.tips)}
+          <span class="song-note-label">💡 練習貼士與易錯卡關小節</span>${escapeHtml(song.tips)}
         </div>
       ` : ''}
 
       ${song.streetCard ? `
         <div class="song-note-block">
-          <span class="song-note-label">🎹 街琴和弦卡 ／ 段落紀錄</span>${escapeHtml(song.streetCard)}
+          <span class="song-note-label">🎹 和弦與段落提示卡</span>${escapeHtml(song.streetCard)}
         </div>
       ` : ''}
 
       <div class="song-footer">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-xs btn-primary-soft" data-played="1">✓ 今日彈過</button>
+          <button type="button" class="btn btn-xs btn-primary-soft" data-played="1">✓ 今日已練</button>
           ${staleWarn}
         </div>
         <div class="btn-row" style="gap:6px;">
-          <button type="button" class="btn btn-xs btn-secondary" data-street="1">📱 大字速覽</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-street="1">📱 無譜大字速覽</button>
           <button type="button" class="btn btn-xs btn-outline" data-edit="1">編輯</button>
         </div>
       </div>
@@ -1964,7 +2259,7 @@ function renderSongsTab(container) {
 
     $('[data-star="1"]', card).onclick = () => {
       store.toggleSongFocus(song.id);
-      showToast(song.isCurrentFocus ? '已設為「★ 本月重點」，去「⚡ 複習」即可針對練呢首歌！' : '已取消本月重點標記');
+      showToast(song.isCurrentFocus ? '已設為「★ 本月重點」，前往「⚡ 複習」即可針對這首歌練習！' : '已取消本月重點標記');
       renderCurrentTab();
     };
 
@@ -1982,11 +2277,11 @@ function renderSongsTab(container) {
 
     $('[data-played="1"]', card).onclick = () => {
       store.markSongPlayed(song.id);
-      showToast(`已打卡今日彈過《${song.title}》！`);
+      showToast(`已記錄今日練習《${song.title}》！`);
       renderCurrentTab();
     };
 
-    $('[data-street="1"]', card).onclick = () => openStreetPianoOverlay(song);
+    $('[data-street="1"]', card).onclick = () => openCueCardOverlay(song);
     $('[data-edit="1"]', card).onclick = () => openSongFormModal(song);
 
     container.appendChild(card);
@@ -2004,8 +2299,8 @@ function openSongFormModal(existingSong) {
     body.innerHTML = `
       <form data-sform="1">
         <div class="field">
-          <label>歌名 *</label>
-          <input class="input" name="title" value="${escapeHtml(s.title)}" placeholder="例如：打上花火 / 富士山下 / Interstellar" required />
+          <label>曲目名稱 *</label>
+          <input class="input" name="title" value="${escapeHtml(s.title)}" placeholder="輸入正在練習或已學過的曲目名稱" required />
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div class="field">
@@ -2029,20 +2324,20 @@ function openSongFormModal(existingSong) {
           </div>
         </div>
         <div class="field">
-          <label>重點和弦（用逗號或空格分隔，會自動連動去複習＆可點擊睇琴鍵）</label>
+          <label>重點和弦（以逗號或空格分隔，將自動連動複習並可點擊查看琴鍵）</label>
           <input class="input" name="chords" value="${escapeHtml((s.focusChords || []).join(', '))}" placeholder="例如：Fmaj7, G/B, C#m7b5, Cadd9, F/G" />
         </div>
         <div class="field">
-          <label>Tips ＆ 易錯卡關小節（自由記錄，唔使硬填）</label>
-          <textarea class="textarea" name="tips" placeholder="例如：老師提點左手分解要輕、副歌第 18 小節轉位容易彈錯...">${escapeHtml(s.tips)}</textarea>
+          <label>練習貼士與易錯卡關小節（自由記錄，無須每欄填寫）</label>
+          <textarea class="textarea" name="tips" placeholder="例如：左手分解保持平穩、第 18 小節轉位容易按錯...">${escapeHtml(s.tips)}</textarea>
         </div>
         <div class="field">
-          <label>街琴和弦卡 ／ 段落筆記（大字速覽模式會直接顯示呢度！）</label>
+          <label>和弦與段落提示卡（手邊沒譜時，大字速覽模式會直接顯示此欄）</label>
           <textarea class="textarea" name="streetCard" style="min-height:100px;" placeholder="例如：\n前奏：Am → Fmaj7 → C → G\n副歌：Fmaj7 → G7 → Em7 → Am7">${escapeHtml(s.streetCard)}</textarea>
         </div>
         <div class="field" style="display:flex;align-items:center;gap:8px;">
           <input type="checkbox" id="chkFocus" name="isCurrentFocus" ${s.isCurrentFocus ? 'checked' : ''} style="width:18px;height:18px;" />
-          <label for="chkFocus" style="margin:0;cursor:pointer;">★ 設為「本月重點曲目」（自動連動到「⚡ 複習」）</label>
+          <label for="chkFocus" style="margin:0;cursor:pointer;">★ 設為「本月重點曲目」（自動連動至「⚡ 複習」）</label>
         </div>
         <div class="btn-row" style="justify-content:space-between;margin-top:14px;">
           ${isEdit ? '<button type="button" class="btn btn-danger-soft btn-sm" data-del="1">刪除曲目</button>' : '<span></span>'}
@@ -2058,7 +2353,7 @@ function openSongFormModal(existingSong) {
     const delBtn = $('[data-del="1"]', body);
     if (delBtn) {
       delBtn.onclick = () => {
-        if (confirm(`確定刪除《${s.title}》？`)) {
+        if (confirm(`確定要刪除《${s.title}》嗎？`)) {
           store.deleteSong(s.id);
           closeModal();
           showToast('已刪除曲目');
@@ -2092,11 +2387,11 @@ function openSongFormModal(existingSong) {
   });
 }
 
-// Instant Color-Coded Chord Peek Modal (from Song tags or Diatonic grid)
+// Instant Color-Coded Chord Peek Modal
 function openChordPeekModal(symbol) {
   const cObj = parseChordSymbol(symbol);
   if (!cObj) {
-    showToast(`暫未能解析和弦「${symbol}」`);
+    showToast(`暫時無法解析和弦「${symbol}」`);
     return;
   }
   store.recordLookup('chord', cObj.symbol, cObj.symbol);
@@ -2106,11 +2401,11 @@ function openChordPeekModal(symbol) {
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
         <div>
-          <span class="muted-sm">公式 <code>${cObj.type.formula}</code></span>
+          <span class="muted-sm">度數公式 <code>${cObj.type.formula}</code></span>
           <div style="margin-top:4px;">
             ${cObj.notes.map(n => {
               const cls = n.role === 'bass' ? 'badge-purple' : (n.role === 'ext' ? 'badge-orange' : 'badge-blue');
-              return `<span class="${cls}" style="margin-right:4px;">${n.role === 'bass' ? 'Bass ' : ''}${n.name}</span>`;
+              return `<span class="${cls}" style="margin-right:4px;">${n.name} (${n.degree})</span>`;
             }).join('')}
           </div>
         </div>
@@ -2119,6 +2414,7 @@ function openChordPeekModal(symbol) {
           <button class="btn btn-xs btn-outline" data-p="arp">🎵 分解</button>
         </div>
       </div>
+      <div class="semitone-bar">📏 半音距離：${cObj.type.semitoneSteps}</div>
       <div class="piano-wrap" data-pkb="1"></div>
       <div class="color-legend">
         <span class="legend-item"><span class="dot dot-blue"></span>1-3-5 基礎三和弦</span>
@@ -2129,18 +2425,19 @@ function openChordPeekModal(symbol) {
       <div class="btn-row">
         <button class="btn btn-xs btn-ext-soft" data-try="1">📌 加入待試彈</button>
         <button class="btn btn-xs btn-primary-soft" data-rev="1">⚡ 加入複習</button>
-        <button class="btn btn-xs btn-outline" data-dict="1">去字典睇轉位 →</button>
+        <button class="btn btn-xs btn-outline" data-dict="1">前往字典查看轉位 →</button>
       </div>
     `;
     renderKeyboard($('[data-pkb="1"]', body), {
-      startMidi: 48, endMidi: 76,
+      startMidi: 60, endMidi: 83,
       highlights: chordToHighlights(cObj),
-      useFlats: preferFlatsForRoot(cObj.root)
+      useFlats: preferFlatsForRoot(cObj.root),
+      showDegrees: true
     });
     $('[data-p="block"]', body).onclick = () => audio.playChord(cObj.notes.map(n => n.midi), { arp: false });
     $('[data-p="arp"]', body).onclick = () => audio.playChord(cObj.notes.map(n => n.midi), { arp: true });
     $('[data-try="1"]', body).onclick = () => {
-      store.addToTryQueue({ title: `在 Korg C1 Air 試彈 ${cObj.symbol}`, hint: cObj.type.shortDesc, source: '來自曲目速查', chord: cObj.symbol });
+      store.addToTryQueue({ title: `在鋼琴上試彈 ${cObj.symbol}`, hint: cObj.type.shortDesc, source: '來自曲目速查', chord: cObj.symbol });
       showToast(`已將 ${cObj.symbol} 加入待試彈！`);
     };
     $('[data-rev="1"]', body).onclick = () => {
@@ -2160,8 +2457,8 @@ function openChordPeekModal(symbol) {
   });
 }
 
-// Street Piano Big-Font Fullscreen Cue Card Overlay
-function openStreetPianoOverlay(song) {
+// Big-Font Fullscreen Cue Card Overlay (for playing anytime without full sheet music)
+function openCueCardOverlay(song) {
   const kObj = getKeyById(song.key);
   $('#streetKeyBadge').textContent = `Key：${kObj.name}${kObj.sigCount ? ` (${kObj.sigCount}${kObj.sigType === 'sharp' ? '#' : 'b'}: ${kObj.accidentals.join(',')})` : ' (0 升降)'}`;
   $('#streetTitle').textContent = song.title;
@@ -2177,7 +2474,7 @@ function openStreetPianoOverlay(song) {
     chordsRow.appendChild(b);
   });
 
-  $('#streetCardText').textContent = song.streetCard || '（未填寫街琴和弦卡，可返去編輯加入段落與和弦提示）';
+  $('#streetCardText').textContent = song.streetCard || '（尚未填寫和弦與段落提示卡，可返回編輯新增段落提醒）';
   const tipsBox = $('#streetTipsBox');
   if (song.tips) {
     tipsBox.textContent = `💡 貼士／易錯提醒：\n${song.tips}`;
@@ -2190,7 +2487,7 @@ function openStreetPianoOverlay(song) {
   $('#streetOverlay').setAttribute('aria-hidden', 'false');
 }
 
-function closeStreetPianoOverlay() {
+function closeCueCardOverlay() {
   $('#streetOverlay').classList.add('hidden');
   $('#streetOverlay').setAttribute('aria-hidden', 'true');
 }
@@ -2204,7 +2501,7 @@ function openSettingsModal() {
     body.innerHTML = `
       <div class="card-subtle" style="margin-bottom:14px;">
         <h3 style="margin:0 0 6px;font-size:15px;">📱 iPhone ↔ iPad 2 秒快速同步（免帳號）</h3>
-        <p class="muted-sm" style="margin:0 0 10px;">利用 Apple 通用剪貼板：在 iPhone 按「複製同步碼」→ 打開 iPad 貼上並還原即可！</p>
+        <p class="muted-sm" style="margin:0 0 10px;">利用 Apple 通用剪貼板：在 iPhone 按「複製同步碼」→ 打開 iPad 貼上並還原即可。</p>
         <div class="btn-row" style="margin-bottom:8px;">
           <button type="button" class="btn btn-sm btn-primary" data-copysync="1">📋 複製同步碼</button>
           <button type="button" class="btn btn-sm btn-outline" data-dljson="1">💾 下載 JSON 備份</button>
@@ -2214,25 +2511,25 @@ function openSettingsModal() {
           </label>
         </div>
         <div style="display:flex;gap:6px;">
-          <input class="input" type="text" placeholder="在此貼上另一部機複製嘅 PIANO1:... 同步碼" data-syncin="1" style="font-size:13px;" />
+          <input class="input" type="text" placeholder="在此貼上另一部裝置複製的 PIANO1:... 同步碼" data-syncin="1" style="font-size:13px;" />
           <button type="button" class="btn btn-sm btn-secondary" data-applysync="1" style="flex-shrink:0;">還原</button>
         </div>
       </div>
 
       <div class="card-subtle" style="margin-bottom:14px;">
         <h3 style="margin:0 0 6px;font-size:15px;">☁️ 免費私人自動同步（GitHub Secret Gist）</h3>
-        <p class="muted-sm" style="margin:0 0 10px;">進階選項：貼上你自己的 GitHub Token（只開 <code>gist</code> 權限），iPhone 同 iPad 就會自動加密同步到你私人空間，外人完全睇唔到。</p>
+        <p class="muted-sm" style="margin:0 0 10px;">進階選項：貼上你自己的 GitHub Token（僅勾選 <code>gist</code> 權限），iPhone 與 iPad 即可自動同步至你的私人空間，外人無法查看。</p>
         <div class="field">
-          <label>GitHub Personal Access Token (Classic, 勾選 gist)</label>
+          <label>GitHub Personal Access Token (Classic，勾選 gist)</label>
           <input class="input" type="password" data-gtoken="1" value="${escapeHtml(cfg.token || '')}" placeholder="ghp_xxxxxxxxxxxx" />
         </div>
         <div class="field">
-          <label>Secret Gist ID（首次按「上傳建立」會自動產生，再抄去另一部機）</label>
+          <label>Secret Gist ID（首次按「上傳建立」會自動產生，再複製到另一部裝置）</label>
           <input class="input" type="text" data-ggist="1" value="${escapeHtml(cfg.gistId || '')}" placeholder="首次留空即可自動建立" />
         </div>
         <div class="field" style="display:flex;align-items:center;gap:8px;">
           <input type="checkbox" id="chkAutoSync" data-gauto="1" ${cfg.autoSync ? 'checked' : ''} style="width:17px;height:17px;" />
-          <label for="chkAutoSync" style="margin:0;">每次改動自動同步到私人 Gist</label>
+          <label for="chkAutoSync" style="margin:0;">每次更動自動同步至私人 Gist</label>
         </div>
         <div class="btn-row">
           <button type="button" class="btn btn-xs btn-primary" data-gpush="1">⬆️ 上傳／建立雲端</button>
@@ -2242,19 +2539,19 @@ function openSettingsModal() {
       </div>
 
       <div class="card-subtle">
-        <h3 style="margin:0 0 6px;font-size:15px;">📲 在 iPhone 16 Pro / iPad 變成假 App（PWA）</h3>
+        <h3 style="margin:0 0 6px;font-size:15px;">📲 在 iPhone / iPad 加入主畫面（PWA）</h3>
         <ol class="lesson-list" style="margin:0;font-size:13px;">
-          <li>用 <strong>Safari</strong> 打開你的 GitHub Pages 網址。</li>
-          <li>點底部中間的 <strong>「分享」箭頭圖示 ⬆️</strong>（iPad 在右上角）。</li>
-          <li>向下滑點選 <strong>「加入主畫面（Add to Home Screen）」</strong> → 按右上角「加入」。</li>
-          <li>之後直接從桌面點「琴鍵筆記」圖示打開，即享全螢幕＋搭車離線使用！</li>
+          <li>使用 <strong>Safari</strong> 開啟你的 GitHub Pages 網址。</li>
+          <li>點按底部正中央（iPad 在右上角）的 <strong>「分享」箭頭圖示 ⬆️</strong>。</li>
+          <li>向下滑動點選 <strong>「加入主畫面（Add to Home Screen）」</strong>，開啟 <strong>Open as Web App</strong> 後點按「加入」。</li>
+          <li>日後從桌面點開「琴鍵筆記」圖示，即可享有全螢幕與離線使用體驗。</li>
         </ol>
       </div>
     `;
 
     $('[data-copysync="1"]', body).onclick = async () => {
       await copyText(store.exportSyncCode());
-      showToast('已複製同步碼！去另一部機貼上即完成同步');
+      showToast('已複製同步碼！請到另一部裝置貼上即可完成同步');
     };
 
     $('[data-applysync="1"]', body).onclick = () => {
@@ -2278,7 +2575,7 @@ function openSettingsModal() {
       a.download = `piano-companion-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('已匯出備份檔！');
+      showToast('已匯出備份檔案！');
     };
 
     $('[data-upjson="1"]', body).onchange = (e) => {
@@ -2293,7 +2590,7 @@ function openSettingsModal() {
           renderCurrentTab();
           showToast('JSON 備份匯入成功！');
         } catch {
-          showToast('備份檔格式不正確');
+          showToast('備份檔案格式不正確');
         }
       };
       reader.readAsText(file);
@@ -2312,7 +2609,7 @@ function openSettingsModal() {
     $('[data-gpush="1"]', body).onclick = async () => {
       saveInputs();
       try {
-        showToast('正在上傳到私人 Gist...');
+        showToast('正在上傳至私人 Gist...');
         const newId = await store.pushToGist();
         $('[data-ggist="1"]', body).value = newId;
         showToast('上傳同步成功！Gist ID 已自動填入');
@@ -2398,11 +2695,10 @@ function init() {
   updateQueueBadge();
   store.subscribe(() => updateQueueBadge());
 
-  // Header controls
   $('#muteBtn').onclick = () => {
     store.setMuted(!store.state.prefs.muted);
     applyPrefs();
-    showToast(store.state.prefs.muted ? '已開啟搭車靜音模式 🔇' : '已恢復鋼琴聲音 🔊');
+    showToast(store.state.prefs.muted ? '已開啟靜音模式 🔇' : '已恢復鋼琴聲音 🔊');
   };
 
   $('#themeBtn').onclick = () => {
@@ -2413,19 +2709,16 @@ function init() {
 
   $('#settingsBtn').onclick = openSettingsModal;
 
-  // Bottom 5 tabs
   $$('.nav-item').forEach(btn => {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
 
-  // Modal & Street Overlay dismissal
   $('#modalCloseBtn').onclick = closeModal;
   $('#modalBackdrop').onclick = (e) => {
     if (e.target === $('#modalBackdrop')) closeModal();
   };
-  $('#streetCloseBtn').onclick = closeStreetPianoOverlay;
+  $('#streetCloseBtn').onclick = closeCueCardOverlay;
 
-  // Register Service Worker for Offline PWA Support
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

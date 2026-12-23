@@ -1,17 +1,11 @@
 // ============================================================
-// keyboard.js — Responsive Color-Coded Interactive SVG Piano
-// Visual roles:
-//   - 'root'      : Cobalt blue (darker border, R badge) — Triad Root
-//   - 'base'      : Vivid blue — Familiar 1-3-5 Triad Base
-//   - 'ext'       : Vibrant coral/amber — Extension / Altered (7, 9, sus, b5, 6)
-//   - 'bass'      : Royal purple — Slash Chord Left-Hand Bass
-//   - 'scaleWhite': Teal/blue tint — Key Scale white note
-//   - 'scaleBlack': Warm amber/coral — Key Scale black key (Sharp/Flat!)
-//   - 'harmonic7' : Rose/magenta — Harmonic Minor raised 7th!
-//   - 'selected'  : Indigo — User tapped in Quiz mode
-//   - 'correct'   : Emerald green — Quiz correct
-//   - 'wrong'     : Red — Quiz wrong tap
-//   - 'missed'    : Amber outline — Quiz missed note
+// keyboard.js — Responsive Color-Coded Interactive SVG Piano (v1.1)
+// Features:
+//   - Defaults to C4..B5 (60..83) so C4 is immediately in view!
+//   - Auto-expands downward if a Slash Bass note is in Octave 3,
+//     and auto-expands upward if a high 9th/inversion exceeds B5.
+//   - Displays BOTH Scale/Chord Degree (1, b3, 5, 7, 9, #7, Bass)
+//     AND Note Name (C, Eb, G, Bb, D) directly on highlighted keys!
 // ============================================================
 
 import { audio } from './audio.js';
@@ -23,32 +17,48 @@ const WHITE_PCS = new Set([0, 2, 4, 5, 7, 9, 11]);
  * Render an interactive SVG piano keyboard inside `container`.
  * @param {HTMLElement} container
  * @param {Object} opts
- * @param {number} opts.startMidi - default 48 (C3) or 60 (C4)
- * @param {number} opts.endMidi - default 76 (E5)
- * @param {Array<{midi?: number, pc?: number, role: string, label?: string}>} opts.highlights
+ * @param {number} opts.startMidi - default 60 (C4)
+ * @param {number} opts.endMidi - default 83 (B5)
+ * @param {Array<{midi?: number, pc?: number, role: string, label?: string, degree?: string}>} opts.highlights
  * @param {boolean} opts.matchByPc - if true, highlights match across all octaves by pitch class
  * @param {boolean} opts.useFlats - note labeling preference
  * @param {boolean} opts.interactive - if true, clicking calls onKeyClick(midi, pc)
  * @param {boolean} opts.playOnClick - if true, clicking plays the note
  * @param {function} opts.onKeyClick
  * @param {boolean} opts.compact - shorter height for inline cards
+ * @param {boolean} opts.showDegrees - show degree badges (1, 3, 5, 7, 9...) on highlighted keys (default true)
  */
 export function renderKeyboard(container, opts = {}) {
   const {
-    startMidi = 48,
-    endMidi: requestedEndMidi = 76,
+    startMidi: requestedStartMidi = 60,
+    endMidi: requestedEndMidi = 83,
     highlights = [],
     matchByPc = false,
     useFlats = false,
     interactive = true,
     playOnClick = true,
     onKeyClick = null,
-    compact = false
+    compact = false,
+    showDegrees = true
   } = opts;
 
-  // Auto-expand upper range slightly if a high 9th/Slash chord reaches past E5
-  const maxHighlightedMidi = highlights.reduce((m, h) => (h.midi !== undefined && h.midi > m ? h.midi : m), requestedEndMidi);
-  const endMidi = Math.max(requestedEndMidi, maxHighlightedMidi);
+  // Auto-expand lower/upper range cleanly if highlighted notes go outside requested C4..B5
+  let startMidi = requestedStartMidi;
+  let endMidi = requestedEndMidi;
+  highlights.forEach(h => {
+    if (h.midi !== undefined) {
+      if (h.midi < startMidi) {
+        // Snap downward to C of that octave (or F3 if bass >= 53, keeping view tight)
+        startMidi = h.midi >= 53 ? Math.min(startMidi, 53) : 48;
+      }
+      if (h.midi > endMidi) {
+        endMidi = Math.max(endMidi, h.midi);
+      }
+    }
+  });
+  // Ensure startMidi & endMidi land on white keys for clean edges
+  if (BLACK_PCS.has(startMidi % 12)) startMidi -= 1;
+  if (BLACK_PCS.has(endMidi % 12)) endMidi += 1;
 
   // Build highlight maps
   const byMidi = new Map();
@@ -75,18 +85,16 @@ export function renderKeyboard(container, opts = {}) {
       whiteKeys.push({ midi: m, pc, whiteIdx });
       whiteIdx++;
     } else {
-      // Positioned between previous white key and next white key
       blackKeys.push({ midi: m, pc, afterWhiteIdx: whiteIdx - 1 });
     }
   }
 
   const wWidth = 34;
-  const wHeight = compact ? 112 : 136;
+  const wHeight = compact ? 124 : 148;
   const bWidth = 22;
-  const bHeight = compact ? 68 : 84;
+  const bHeight = compact ? 74 : 90;
   const totalWidth = whiteKeys.length * wWidth;
 
-  // Slightly offset black keys around the white-key border (afterWhiteIdx + 1)
   const blackOffsetFactor = {
     1: 0.92,  // C#
     3: 1.08,  // D#
@@ -99,6 +107,10 @@ export function renderKeyboard(container, opts = {}) {
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${totalWidth} ${wHeight + 4}`);
   svg.setAttribute('class', `piano-svg ${compact ? 'piano-compact' : ''}`);
+  // Dynamic min-width proportional to key count so 2 octaves (14 white keys) fits iPhone nicely,
+  // while 3 octaves (Slash Chord) stays comfortably tappable without squishing!
+  const pxPerWhiteKey = compact ? 25 : 27;
+  svg.style.minWidth = `${Math.max(330, whiteKeys.length * pxPerWhiteKey)}px`;
   svg.setAttribute('role', 'group');
   svg.setAttribute('aria-label', 'Interactive Piano Keyboard');
 
@@ -135,34 +147,57 @@ export function renderKeyboard(container, opts = {}) {
     rect.setAttribute('class', 'pkey-rect');
     g.appendChild(rect);
 
-    // Note label at bottom of white key
-    const labelText = hl && hl.label
-      ? hl.label
-      : (k.pc === 0 ? `C${Math.floor(k.midi / 12) - 1}` : (hl ? (useFlats ? FLAT_NAMES[k.pc] : SHARP_NAMES[k.pc]) : ''));
+    const cx = x + wWidth / 2;
 
     if (hl) {
-      // Visual badge dot for color-coded memory
+      // Optional Degree pill above the note dot (1, 2, 3, 4, 5, 6, 7, 9, Bass)
+      if (showDegrees && hl.degree) {
+        const degText = hl.degree;
+        const pillW = degText.length >= 4 ? 26 : (degText.length >= 3 ? 22 : 18);
+        const pillH = 14;
+        const pillY = wHeight - 46;
+
+        const degBg = document.createElementNS(ns, 'rect');
+        degBg.setAttribute('x', cx - pillW / 2);
+        degBg.setAttribute('y', pillY);
+        degBg.setAttribute('width', pillW);
+        degBg.setAttribute('height', pillH);
+        degBg.setAttribute('rx', 7);
+        degBg.setAttribute('class', 'pkey-deg-bg');
+        g.appendChild(degBg);
+
+        const degTxt = document.createElementNS(ns, 'text');
+        degTxt.setAttribute('x', cx);
+        degTxt.setAttribute('y', pillY + 10.5);
+        degTxt.setAttribute('text-anchor', 'middle');
+        degTxt.setAttribute('class', `pkey-deg-label ${degText.length >= 4 ? 'pkey-deg-xs' : ''}`);
+        degTxt.textContent = degText;
+        g.appendChild(degTxt);
+      }
+
+      // Visual color-coded circle dot with Note Name at bottom
       const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', x + wWidth / 2);
-      circle.setAttribute('cy', wHeight - 18);
-      circle.setAttribute('r', 11.5);
+      circle.setAttribute('cx', cx);
+      circle.setAttribute('cy', wHeight - 17);
+      circle.setAttribute('r', 11.2);
       circle.setAttribute('class', 'pkey-dot');
       g.appendChild(circle);
 
       const txt = document.createElementNS(ns, 'text');
-      txt.setAttribute('x', x + wWidth / 2);
-      txt.setAttribute('y', wHeight - 14);
+      txt.setAttribute('x', cx);
+      txt.setAttribute('y', wHeight - 13.5);
       txt.setAttribute('text-anchor', 'middle');
       txt.setAttribute('class', 'pkey-dot-label');
       txt.textContent = hl.label || (useFlats ? FLAT_NAMES[k.pc] : SHARP_NAMES[k.pc]);
       g.appendChild(txt);
-    } else if (labelText) {
+    } else if (k.pc === 0) {
+      // Mark C octave reference (C3, C4, C5)
       const txt = document.createElementNS(ns, 'text');
-      txt.setAttribute('x', x + wWidth / 2);
+      txt.setAttribute('x', cx);
       txt.setAttribute('y', wHeight - 10);
       txt.setAttribute('text-anchor', 'middle');
       txt.setAttribute('class', 'pkey-c-label');
-      txt.textContent = labelText;
+      txt.textContent = `C${Math.floor(k.midi / 12) - 1}`;
       g.appendChild(txt);
     }
 
@@ -191,17 +226,31 @@ export function renderKeyboard(container, opts = {}) {
     rect.setAttribute('class', 'pkey-rect');
     g.appendChild(rect);
 
+    const cx = exactX + bWidth / 2;
+
     if (hl) {
+      // Degree badge near upper-middle of black key
+      if (showDegrees && hl.degree) {
+        const degText = hl.degree === 'Bass' ? 'B' : hl.degree;
+        const degTxt = document.createElementNS(ns, 'text');
+        degTxt.setAttribute('x', cx);
+        degTxt.setAttribute('y', bHeight - 31);
+        degTxt.setAttribute('text-anchor', 'middle');
+        degTxt.setAttribute('class', `pkey-black-deg ${degText.length >= 3 ? 'pkey-deg-xs' : ''}`);
+        degTxt.textContent = degText;
+        g.appendChild(degTxt);
+      }
+
       const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', exactX + bWidth / 2);
-      circle.setAttribute('cy', bHeight - 15);
+      circle.setAttribute('cx', cx);
+      circle.setAttribute('cy', bHeight - 14);
       circle.setAttribute('r', 9.5);
       circle.setAttribute('class', 'pkey-dot');
       g.appendChild(circle);
 
       const txt = document.createElementNS(ns, 'text');
-      txt.setAttribute('x', exactX + bWidth / 2);
-      txt.setAttribute('y', bHeight - 11.5);
+      txt.setAttribute('x', cx);
+      txt.setAttribute('y', bHeight - 10.8);
       txt.setAttribute('text-anchor', 'middle');
       txt.setAttribute('class', 'pkey-dot-label pkey-dot-label-sm');
       txt.textContent = hl.label || (useFlats ? FLAT_NAMES[k.pc] : SHARP_NAMES[k.pc]);
@@ -214,19 +263,31 @@ export function renderKeyboard(container, opts = {}) {
 
   container.innerHTML = '';
   container.appendChild(svg);
+
+  // If keyboard expanded horizontally (e.g., Slash Chord or high 9th), scroll smoothly to center highlighted notes
+  if (highlights.length > 0 && container.scrollWidth > container.clientWidth) {
+    const midis = highlights.filter(h => h.midi !== undefined).map(h => h.midi);
+    if (midis.length > 0) {
+      const avgMidi = (Math.min(...midis) + Math.max(...midis)) / 2;
+      const ratio = (avgMidi - startMidi) / Math.max(1, endMidi - startMidi);
+      const targetScroll = Math.max(0, ratio * container.scrollWidth - container.clientWidth / 2);
+      container.scrollLeft = targetScroll;
+    }
+  }
 }
 
-// Helper: convert chord build result into keyboard highlights
+// Helper: convert chord build result into keyboard highlights (with degrees!)
 export function chordToHighlights(chordObj) {
   return chordObj.notes.map(n => ({
     midi: n.midi,
     pc: n.pc,
     role: n.role,
-    label: n.name
+    label: n.name,
+    degree: n.degree || ''
   }));
 }
 
-// Helper: convert a Key (Major or Minor) scale into visual Black-Key / White-Key highlights
+// Helper: convert a Key (Major or Minor) scale into C4-anchored highlights with scale degrees 1..7 (8)
 export function keyToHighlights(keyObj, { useHarmonic = false } = {}) {
   const scale = (keyObj.mode === 'minor' && useHarmonic)
     ? keyObj.harmonicScale
@@ -234,14 +295,12 @@ export function keyToHighlights(keyObj, { useHarmonic = false } = {}) {
 
   const h7Pc = (keyObj.mode === 'minor' && useHarmonic) ? keyObj.harmonic7.pc : -1;
 
-  // Map 1 octave starting from root near C4 (57..71)
+  // Always start on octave 4 (C4..B4 = 60..71) so C4 is immediately the reference!
   const items = [];
-  let currentMidi = 48 + keyObj.pc;
-  if (currentMidi < 53) currentMidi += 12; // keep comfortably centered on C3..E5
+  let currentMidi = 60 + keyObj.pc;
 
   let prevPc = -1;
   scale.forEach((noteName, idx) => {
-    // compute pitch class
     const pc = getPcSafe(noteName);
     if (idx > 0 && pc <= prevPc) {
       currentMidi += 12 - prevPc + pc;
@@ -256,27 +315,26 @@ export function keyToHighlights(keyObj, { useHarmonic = false } = {}) {
       ? 'harmonic7'
       : (idx === 0 ? 'root' : (isBlack ? 'scaleBlack' : 'scaleWhite'));
 
-    // Keep short visual label on keys
-    let shortLbl = noteName;
-    if (shortLbl === 'E#') shortLbl = 'E#';
-    if (shortLbl === 'Cb') shortLbl = 'Cb';
+    const degree = isHarmonic7 ? '#7' : String(idx + 1);
 
     items.push({
       midi: currentMidi,
       pc,
       role,
-      label: shortLbl
+      label: noteName,
+      degree
     });
   });
 
-  // Add octave root at the top if within range
+  // Add octave root (8 / 1) at the top
   const topRoot = items[0].midi + 12;
-  if (topRoot <= 76) {
+  if (topRoot <= 84) {
     items.push({
       midi: topRoot,
       pc: items[0].pc,
       role: 'root',
-      label: items[0].label
+      label: items[0].label,
+      degree: '1'
     });
   }
   return items;

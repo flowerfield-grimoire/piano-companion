@@ -1,6 +1,7 @@
 // ============================================================
 // storage.js — Version-Safe Local Persistence, Spaced Repetition,
 // Lookup Capture, Temporary Queue, Songs & Free Sync (Clipboard + GitHub Gist)
+// Preserves 100% backward compatibility with v1 localStorage data!
 // ============================================================
 
 const STORAGE_KEY = 'pianoCompanion_v1';
@@ -10,7 +11,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const MASTERY_LEVELS = {
   unsteady: { id: 'unsteady', label: '未穩', icon: '🔴', days: 1,  desc: '1–2 天內再考' },
-  learning: { id: 'learning', label: '記緊中', icon: '🟡', days: 5,  desc: '5 天後複習' },
+  learning: { id: 'learning', label: '記憶中', icon: '🟡', days: 5,  desc: '5 天後複習' },
   mastered: { id: 'mastered', label: '已長期記住', icon: '🟢', days: 30, desc: '30 天低頻保鮮' }
 };
 
@@ -22,34 +23,30 @@ function defaultState() {
       theme: 'light', // 'light' | 'dark'
       muted: false
     },
-    // Mastery map keyed by itemId (e.g. 'key:Eb', 'key:C#m', 'chord:maj7', 'custom:C#m7b5')
-    // Value: { level: 'unsteady'|'learning'|'mastered', nextReviewAt: ms, lastReviewedAt: ms, streak: number, label: string, category: string }
     mastery: {},
-    // Lookup history map keyed by symbol/id -> { id, kind: 'chord'|'key', label, count, lastAt, addedToReview: boolean }
     lookups: {},
-    // Extra user-captured review items from Dictionary lookups
     capturedReviewItems: [],
-    // Pure Temporary Try-on-Piano Queue (completely separate from Songs!)
+    // Pure Temporary Try-on-Piano Queue (completely separate from Songs)
     tryQueue: [
       {
         id: 'welcome-try-1',
-        title: '在 Korg C1 Air 試按 F/G（左手 G、右手 F）',
-        hint: '感受這粒流行曲副歌前超常用嘅 Slash Chord（其實即係 G9sus4），再接去 C 大和弦！',
+        title: '在鋼琴上試按 F/G（左手 G、右手 F 大三和弦）',
+        hint: '感受這個經典的 Slash Chord（等同 G9sus4）如何自然接回 C 大和弦！',
         source: '示範項目',
         chord: 'F/G',
         createdAt: Date.now()
       }
     ],
-    // Long-term minimalist Song Records
+    // Long-term minimalist Song Records (neutral default sample)
     songs: [
       {
-        id: 'sample-frieren',
-        title: 'Time Flows Ever Onward（示範曲目，可修改或刪除）',
+        id: 'sample-song-1',
+        title: '示範曲目（可自行修改或刪除）',
         key: 'Am',
         focusChords: ['Am', 'Fmaj7', 'G/B', 'Cadd9', 'E7'],
         status: '學習中', // '學習中' | '可彈完' | 'Ready'
         isCurrentFocus: true,
-        tips: '左手分解和弦要輕柔流暢，右手旋律做少少呼吸感。\n卡關小節：中段轉去 E7 嗰度記得升 G#（Harmonic Minor）！',
+        tips: '左手分解和弦保持平穩流暢，右手旋律保留呼吸感。\n卡關小節：中段轉入 E7 時留意臨時升 G#（Harmonic Minor）。',
         streetCard: '前奏：Am → Fmaj7 → C → G\n主歌：Am → Em/G → Fmaj7 → G/B\n副歌：Fmaj7 → G → Em7 → Am7 → Dm7 → E7 → Am',
         lastPlayedAt: Date.now() - 2 * DAY_MS,
         createdAt: Date.now()
@@ -89,7 +86,6 @@ class Store {
       tryQueue: Array.isArray(data.tryQueue) ? data.tryQueue : [],
       songs: Array.isArray(data.songs) ? data.songs.map(s => ({
         ...s,
-        // Migrate legacy status if ever present
         status: s.status === '街琴 Ready' ? 'Ready' : (s.status || '學習中')
       })) : []
     };
@@ -150,7 +146,7 @@ class Store {
 
   isDue(itemId) {
     const m = this.state.mastery[itemId];
-    if (!m) return true; // never reviewed yet -> due
+    if (!m) return true;
     return Date.now() >= m.nextReviewAt;
   }
 
@@ -175,7 +171,6 @@ class Store {
     if (!this.state.capturedReviewItems.some(x => x.key === key)) {
       this.state.capturedReviewItems.unshift({ key, kind, id, label, addedAt: Date.now() });
     }
-    // Mark as unsteady so it immediately appears as due in Review!
     this.setMastery(key, 'unsteady', { label, category: 'lookup' });
   }
 
@@ -195,7 +190,6 @@ class Store {
 
   // ---- Pure Temporary Try-on-Piano Queue ----
   addToTryQueue({ title, hint = '', source = '自訂', chord = '', keyId = '' }) {
-    // Avoid exact duplicate title
     if (this.state.tryQueue.some(item => item.title === title)) {
       return false;
     }
@@ -355,7 +349,7 @@ class Store {
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
-      throw new Error(`GitHub 同步失敗 (${res.status})，請檢查 Token 是否有 Gist 權限`);
+      throw new Error(`GitHub 同步失敗 (${res.status})，請檢查 Token 是否具有 gist 權限`);
     }
     const data = await res.json();
     this.saveGistConfig({ gistId: data.id, lastSyncAt: Date.now() });
@@ -364,7 +358,7 @@ class Store {
 
   async pullFromGist() {
     const { token, gistId } = this.gistCfg;
-    if (!token || !gistId) throw new Error('請填寫 Token 同 Gist ID');
+    if (!token || !gistId) throw new Error('請填寫 Token 與 Gist ID');
     const res = await fetch(`https://api.github.com/gists/${gistId}`, {
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -372,7 +366,7 @@ class Store {
       }
     });
     if (!res.ok) {
-      throw new Error(`讀取失敗 (${res.status})，請檢查 Gist ID 同 Token`);
+      throw new Error(`讀取失敗 (${res.status})，請檢查 Gist ID 與 Token`);
     }
     const data = await res.json();
     const file = data.files && data.files['piano-companion-data.json'];
