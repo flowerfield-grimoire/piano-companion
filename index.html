@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>琴鍵筆記 · 流行鋼琴樂理與曲目</title>
+  <meta name="description" content="專為流行曲、動漫歌、廣東歌與電影 OST 鋼琴學習者打造的視覺樂理教室、防遺忘複習、色塊琴鍵字典與曲目筆記。" />
+
+  <!-- iOS / iPadOS PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="琴鍵筆記" />
+  <meta name="theme-color" content="#f7f5f0" id="themeColorMeta" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">🎹</span>
+        <div>
+          <h1 class="brand-title">琴鍵筆記</h1>
+          <p class="brand-sub">Pop · Anime · OST</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="muteBtn" class="icon-pill" type="button" title="切換搭車靜音模式" aria-label="切換靜音">
+          <span id="muteIcon">🔊</span>
+          <span id="muteText" class="pill-label">有聲</span>
+        </button>
+        <button id="themeBtn" class="icon-btn" type="button" title="切換淺色／深色模式" aria-label="切換深淺色">🌙</button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="同步、備份與設定" aria-label="同步與設定">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main id="mainContent" class="main-content" role="main">
+      <!-- Dynamic Tab Content Rendered Here -->
+    </main>
+
+    <!-- 5-Tab Bottom Navigation (iPhone 16 Pro Safe-Area Friendly) -->
+    <nav class="bottom-nav" role="tablist" aria-label="主導覽列">
+      <button class="nav-item active" data-tab="lessons" role="tab" aria-selected="true">
+        <span class="nav-icon">📘</span>
+        <span class="nav-label">教室</span>
+      </button>
+      <button class="nav-item" data-tab="review" role="tab" aria-selected="false">
+        <span class="nav-icon">⚡</span>
+        <span class="nav-label">複習</span>
+      </button>
+      <button class="nav-item" data-tab="dictionary" role="tab" aria-selected="false">
+        <span class="nav-icon">🎹</span>
+        <span class="nav-label">字典</span>
+      </button>
+      <button class="nav-item" data-tab="queue" role="tab" aria-selected="false">
+        <span class="nav-icon-wrap">
+          <span class="nav-icon">📌</span>
+          <span id="queueBadge" class="nav-badge hidden">0</span>
+        </span>
+        <span class="nav-label">待試彈</span>
+      </button>
+      <button class="nav-item" data-tab="songs" role="tab" aria-selected="false">
+        <span class="nav-icon">🎵</span>
+        <span class="nav-label">曲目</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Generic Modal Backdrop -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div id="modalSheet" class="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="modalTitle" class="modal-title"></h2>
+        <button id="modalCloseBtn" class="icon-btn" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Street Piano Fullscreen Cue Card Overlay -->
+  <div id="streetOverlay" class="street-overlay hidden" aria-hidden="true">
+    <div class="street-inner">
+      <div class="street-top">
+        <div>
+          <span id="streetKeyBadge" class="street-key-badge"></span>
+          <h2 id="streetTitle" class="street-title"></h2>
+        </div>
+        <button id="streetCloseBtn" class="btn btn-secondary" type="button">✕ 離開速覽</button>
+      </div>
+      <div id="streetChordsRow" class="street-chords-row"></div>
+      <div id="streetCardText" class="street-card-text"></div>
+      <div id="streetTipsBox" class="street-tips-box"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

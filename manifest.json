@@ -1,0 +1,29 @@
+{
+  "name": "琴鍵筆記 · 流行鋼琴樂理與曲目",
+  "short_name": "琴鍵筆記",
+  "description": "專為流行曲、動漫歌、廣東歌與電影 OST 鋼琴學習者打造的視覺樂理教室、防遺忘複習、色塊琴鍵字典與曲目筆記。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#2563eb",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
