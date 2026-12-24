@@ -136,8 +136,99 @@ function renderCurrentTab() {
 }
 
 // ============================================================
-// TAB 1: 📘 教室 (8 In-Depth Written-Chinese Lessons + C4 Keyboards)
+// TAB 1: 📘 教室 (12 Detailed Beginner-Friendly Lessons + Per-Section AI Copy)
 // ============================================================
+function htmlToCleanPromptText(htmlStr) {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = htmlStr || '';
+  const lines = [];
+
+  const walk = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.textContent.replace(/\s+/g, ' ');
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'br') return '\n';
+    if (tag === 'table') {
+      const rows = Array.from(node.querySelectorAll('tr')).map(tr =>
+        Array.from(tr.querySelectorAll('th, td')).map(c => c.textContent.replace(/\s+/g, ' ').trim()).join(' | ')
+      );
+      lines.push(rows.join('\n'));
+      return '';
+    }
+    if (tag === 'li') {
+      const txt = Array.from(node.childNodes).map(walk).join('').replace(/\s*\n\s*/g, ' ').trim();
+      if (txt) lines.push('• ' + txt);
+      return '';
+    }
+    if (tag === 'p' || tag === 'div') {
+      if (node.classList.contains('table-wrap')) {
+        Array.from(node.childNodes).forEach(walk);
+        return '';
+      }
+      if (node.classList.contains('degree-strip')) {
+        const boxes = Array.from(node.querySelectorAll('.deg-box')).map(b => b.textContent.replace(/\s+/g, ' ').trim());
+        lines.push('順階級數：' + boxes.join(' | '));
+        return '';
+      }
+      const txt = Array.from(node.childNodes).map(walk).join('').replace(/[ \t]+/g, ' ').trim();
+      if (txt) lines.push(txt);
+      return '';
+    }
+    if (tag === 'ul' || tag === 'ol') {
+      Array.from(node.childNodes).forEach(walk);
+      return '';
+    }
+    return Array.from(node.childNodes).map(walk).join('');
+  };
+
+  Array.from(wrap.childNodes).forEach(walk);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function buildSectionAiPrompt(lesson, sec, diagBox) {
+  const bodyText = htmlToCleanPromptText(sec.body);
+  let diagramNote = '';
+  if (diagBox) {
+    const dTitle = diagBox.querySelector('.diagram-title')?.textContent?.trim() || '';
+    const dCap = diagBox.querySelector('.diagram-caption')?.textContent?.trim() || '';
+    if (dTitle || dCap) {
+      diagramNote = `\n【附圖說明】${dTitle}${dCap ? ' — ' + dCap : ''}`;
+    }
+  }
+  return [
+    '我正在學習流行鋼琴與基礎樂理（目前為初學階段，希望你用淺白易懂的繁體中文書面語搭配英文音樂術語，多舉具體例子並一步一步解釋，不要跳步）。',
+    '',
+    '以下是我剛才在教材裡讀到的一小節內容：',
+    `【課程】${lesson.num}｜${lesson.title}`,
+    `【小節】${sec.heading}`,
+    '',
+    '【我剛讀到的教材原文】',
+    bodyText + diagramNote,
+    '',
+    '我想針對上面這一段請教的問題是：',
+    '（請在此輸入你的疑問）'
+  ].join('\n');
+}
+
+function buildWholeLessonAiPrompt(lesson) {
+  const summary = lesson.sections.map(sec => {
+    const txt = htmlToCleanPromptText(sec.body);
+    return `◆ ${sec.heading}\n${txt}`;
+  }).join('\n\n');
+  return [
+    '我正在學習流行鋼琴與基礎樂理（目前為初學階段，希望你用淺白易懂的繁體中文書面語搭配英文音樂術語，多舉具體例子並一步一步解釋，不要跳步）。',
+    '',
+    `以下是我剛才讀完的整課教材內容（${lesson.num}｜${lesson.title}）：`,
+    '',
+    summary,
+    '',
+    '我想針對這課請教的問題是：',
+    '（請在此輸入你的疑問）'
+  ].join('\n');
+}
+
 function renderLessonsTab(container) {
   // Horizontal Lesson Selector Strip
   const strip = document.createElement('div');
@@ -161,7 +252,7 @@ function renderLessonsTab(container) {
 
   card.innerHTML = `
     <div class="lesson-hero">
-      <div class="lesson-num">${lesson.num}</div>
+      <div class="lesson-num">${lesson.num} / 共 ${LESSONS.length} 課</div>
       <h2 class="lesson-title">${lesson.title}</h2>
       <p class="muted-sm" style="margin:0;">${lesson.subtitle}</p>
     </div>
@@ -172,8 +263,9 @@ function renderLessonsTab(container) {
     secEl.className = 'lesson-section';
     secEl.innerHTML = `<h3>${sec.heading}</h3>${sec.body}`;
 
+    let diagBox = null;
     if (sec.diagram) {
-      const diagBox = document.createElement('div');
+      diagBox = document.createElement('div');
       renderDiagram(diagBox, sec.diagram);
       secEl.appendChild(diagBox);
     }
@@ -184,6 +276,22 @@ function renderLessonsTab(container) {
       renderLessonDemo(demoBox, sec.demo, `${lesson.id}-demo-${sIdx}`);
       secEl.appendChild(demoBox);
     }
+
+    // Per-section full-context AI Copy Button!
+    const secAiBar = document.createElement('div');
+    secAiBar.className = 'section-ai-bar';
+    const secAiBtn = document.createElement('button');
+    secAiBtn.type = 'button';
+    secAiBtn.className = 'btn-section-ai';
+    secAiBtn.textContent = '❓ 複製這小節原文去問 AI';
+    secAiBtn.onclick = async () => {
+      const promptText = buildSectionAiPrompt(lesson, sec, diagBox);
+      await copyText(promptText);
+      showToast('已複製這小節完整內容與提問詞！直接貼到 AI Chatbot 即可追問');
+    };
+    secAiBar.appendChild(secAiBtn);
+    secEl.appendChild(secAiBar);
+
     card.appendChild(secEl);
   });
 
@@ -212,31 +320,22 @@ function renderLessonsTab(container) {
   quizBtn.textContent = '⚡ 明白了，去做這課測驗';
   quizBtn.onclick = () => {
     ui.reviewTrack = 'core';
-    if (lesson.quizTopic === 'intervals') {
-      ui.reviewTopic = 'intervals';
-      ui.reviewMode = 'piano';
-    } else if (lesson.quizTopic === 'keys') {
-      ui.reviewTopic = 'majorKeys';
-      ui.reviewMode = 'piano';
-    } else if (lesson.quizTopic === 'lv1') {
-      ui.reviewTopic = 'lv1';
-      ui.reviewMode = 'piano';
-    } else if (lesson.quizTopic === 'lv2') {
-      ui.reviewTopic = 'lv2';
-      ui.reviewMode = 'piano';
-    } else if (lesson.quizTopic === 'lv3') {
-      ui.reviewTopic = 'lv3';
-      ui.reviewMode = 'piano';
-    } else if (lesson.quizTopic === 'diatonic') {
-      ui.reviewTopic = 'diatonic';
-      ui.reviewMode = 'choice';
-    } else if (lesson.quizTopic === 'theory') {
-      ui.reviewTopic = 'theory';
-      ui.reviewMode = 'choice';
-    } else if (lesson.quizTopic === 'ear') {
-      ui.reviewTopic = 'all';
-      ui.reviewMode = 'ear';
-    }
+    const topicMap = {
+      'intervals-piano': ['intervals', 'piano'],
+      'intervals-choice': ['intervals', 'choice'],
+      'majorKeys-choice': ['majorKeys', 'choice'],
+      'majorKeys-piano': ['majorKeys', 'piano'],
+      'minorKeys-piano': ['minorKeys', 'piano'],
+      'lv1-piano': ['lv1', 'piano'],
+      'lv2-piano': ['lv2', 'piano'],
+      'lv3-piano': ['lv3', 'piano'],
+      'diatonic-choice': ['diatonic', 'choice'],
+      'theory-choice': ['theory', 'choice'],
+      'ear': ['all', 'ear']
+    };
+    const [t, m] = topicMap[lesson.quizTopic] || ['all', 'choice'];
+    ui.reviewTopic = t;
+    ui.reviewMode = m;
     ui.currentQ = null;
     switchTab('review');
   };
@@ -244,10 +343,10 @@ function renderLessonsTab(container) {
   const aiBtn = document.createElement('button');
   aiBtn.type = 'button';
   aiBtn.className = 'btn btn-secondary';
-  aiBtn.textContent = '❓ 帶這課內容去問 AI';
+  aiBtn.textContent = '❓ 複製整課內容去問 AI';
   aiBtn.onclick = async () => {
-    await copyText(lesson.aiPrompt);
-    showToast('已複製提問詞！直接貼到 Gemini / ChatGPT 即可發問');
+    await copyText(buildWholeLessonAiPrompt(lesson));
+    showToast('已複製整課原文與提問詞！直接貼到 AI Chatbot 即可發問');
   };
 
   footer.append(tryBtn, quizBtn, aiBtn);

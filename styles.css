@@ -774,6 +774,90 @@ code {
   line-height: 1.35;
 }
 
+/* ---- Beginner Callout, Reference Tables & Per-Section AI Button (v1.3) ---- */
+.callout-box {
+  background: var(--primary-soft);
+  border-left: 3.5px solid var(--primary);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 8px 0 10px;
+  font-size: 13.8px;
+  line-height: 1.6;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 8px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.theory-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 340px;
+}
+
+.theory-table th,
+.theory-table td {
+  padding: 8px 9px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.theory-table th {
+  background: var(--surface-2);
+  font-weight: 800;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.theory-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.theory-table tr.row-highlight td {
+  background: var(--ext-soft);
+}
+
+.section-ai-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.btn-section-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.btn-section-ai:active {
+  transform: scale(0.97);
+}
+
+.btn-section-ai:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
 .prog-card {
   background: var(--surface);
   border: 1px solid var(--border);
